@@ -9,7 +9,8 @@ import { getErrorMessage } from "@/lib/errorMessage";
 import { useT } from "@/i18n";
 import { hapticImpact } from "@/lib/haptics";
 import { billBreakdown } from "@/lib/gst";
-import { fetchAppFullySlots, useBookingGstPercent } from "@/lib/serviceSettings";
+import { fetchAppFullySlots, useBookingGstPercent, useSolarQuote } from "@/lib/serviceSettings";
+import { createSolarPaymentOrder } from "@/lib/solarPayment.functions";
 import { getCustomerCityId } from "@/lib/customerCity";
 import type { AppliedCoupon } from "@/lib/coupons";
 import { releaseMyCoins, releaseMyCoupon } from "@/lib/coins";
@@ -71,7 +72,11 @@ export function PaymentScreen({
   onOpenHelp?: () => void;
 }) {
   const t = useT();
-  const gstPercent = useBookingGstPercent(service.id);
+  const isSolar = slot.serviceKey === "solar";
+  const solarKw = isSolar ? slot.solarKw ?? null : null;
+  const baseGst = useBookingGstPercent(service.id);
+  const { data: solarQuote } = useSolarQuote(solarKw);
+  const gstPercent = isSolar ? (solarQuote?.gst_rate ?? baseGst) : baseGst;
   const [status, setStatus] = useState<Status>("loading");
   const [errCategory, setErrCategory] = useState<RazorpayErrorCategory>("unknown");
   const [refId, setRefId] = useState<string | null>(null);
@@ -149,6 +154,7 @@ export function PaymentScreen({
           booking_lat,
           booking_lng,
           customer_note: note.trim().slice(0, 300) || null,
+          ...(isSolar ? { solar_system_kw: solarKw, service_category_id: service.service_category_id ?? null } : {}),
         } as never)
         .select(
           "id, service_label, service_duration_minutes, price, slot_type, scheduled_date, scheduled_time_slot, razorpay_payment_id",
@@ -247,6 +253,7 @@ export function PaymentScreen({
     setRefId(null);
     setBookingLoadError(null);
     let rzpOrderId: string | null = null;
+    let solarOrder: Awaited<ReturnType<typeof createSolarPaymentOrder>> | null = null;
     const svcKey = slot.serviceKey ?? "clean";
     try {
       const receipt = `bk_${Date.now()}`;
@@ -333,6 +340,7 @@ export function PaymentScreen({
             city_id: getCustomerCityId(),
             coupon_code: coupon?.code ?? null,
             customer_note: note.trim().slice(0, 300) || null,
+            ...(isSolar ? { solar_system_kw: solarKw } : {}),
           },
         } as never);
         const wid = (w as { booking_id?: string } | null)?.booking_id;
@@ -346,7 +354,43 @@ export function PaymentScreen({
         // Not enough in the wallet: partial wallet through Razorpay as before.
       }
 
-      const { data, error } = await supabase.functions.invoke(
+      // Clean Solar: price depends on the system size, so the order is quoted on our server.
+      if (isSolar) {
+        if (solarKw == null || slot.mode !== "later") throw new Error("Please choose your solar system size and a slot.");
+        const r = await createSolarPaymentOrder({
+          data: {
+            solar_system_kw: solarKw,
+            coupon_code: coupon?.code ?? null,
+            redeem_coins: redeemCoins === true,
+            request_id: walletRequestRef.current,
+            receipt,
+            city_id: getCustomerCityId() ?? null,
+            draft: {
+              address_id: address.id ?? null,
+              service_label: service.duration_label,
+              scheduled_date: new Date(slot.day).toISOString().slice(0, 10),
+              scheduled_time_slot: `${slot.slotLabel} (${slot.slotRange})`,
+              booking_lat: address.latitude ?? null,
+              booking_lng: address.longitude ?? null,
+              customer_note: note.trim().slice(0, 300) || null,
+            },
+          },
+        });
+        if (!r.ok) {
+          if (r.error === "SERVICE_CLOSED") {
+            const lang = readLangOutsideReact();
+            toast((lang === "mr" ? r.message_mr : r.message_en) ||
+              (lang === "mr" ? "ही वेळ उपलब्ध नाही. कृपया दुसरी वेळ निवडा." : "This time is not available. Please select another slot."), { position: "top-center" });
+            (onSlotUnavailable ?? onBack)();
+            return;
+          }
+          throw new Error("Could not start the payment. Please retry.");
+        }
+        solarOrder = r;
+      }
+      const { data, error } = solarOrder
+        ? { data: solarOrder as Record<string, unknown> & { order_id?: string; key_id?: string; free?: boolean; amount?: number; booking_id?: string }, error: null }
+        : await supabase.functions.invoke(
         "create-razorpay-order",
         {
           body: {

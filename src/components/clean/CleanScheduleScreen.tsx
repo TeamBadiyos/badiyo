@@ -8,7 +8,7 @@ import { useBackHandler } from "@/lib/backHandler";
 import { useLanguage } from "@/i18n";
 import { getAllHourSlots, getNext7DayOptions, isHourBookable } from "@/lib/hourSlots";
 import { notifyMeForService, slotFitsWindow, timeToMinutes } from "@/lib/serviceHours";
-import { fetchAppFullySlots, pick, useBookNowAllowed, useServiceContent, useServiceHours, type CleanServiceKey } from "@/lib/serviceSettings";
+import { fetchAppFullySlots, pick, useBookNowAllowed, useServiceContent, useServiceHours, useSolarQuote, type CleanServiceKey } from "@/lib/serviceSettings";
 import type { SegmentService } from "@/lib/segments";
 import type { SelectedSlot } from "@/lib/bookingTypes";
 import { AddressLine, DayCard, FullCalendarArt, OptionImageCard } from "./parts";
@@ -32,7 +32,7 @@ export const CL = {
   },
 };
 
-export type ScheduleDraft = { optionId: string | null; day: string | null; slotMins: number | null };
+export type ScheduleDraft = { optionId: string | null; day: string | null; slotMins: number | null; solarKw?: number | null };
 const NOW = -1;
 
 export function CleanScheduleScreen({
@@ -62,13 +62,25 @@ export function CleanScheduleScreen({
   const [slotMins, setSlotMins] = useState<number | null>(draft.slotMins);
   useEffect(() => onDraftChange({ optionId, day, slotMins }), [optionId, day, slotMins]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const option = options.find((o) => o.id === optionId) ?? null;
-  const mins = Number(option?.duration_minutes) || 60;
+  const isSolar = serviceKey === "solar";
+  // Solar: tier 1 = up to 3 kW, tier 2 = up to 5 kW, tier 3 = customer-entered size above 5 kW.
+  const solarIdx = options.findIndex((o) => o.id === optionId);
+  const [solarInput, setSolarInput] = useState<string>(draft.solarKw && draft.solarKw > 5 ? String(draft.solarKw) : "");
+  const solarKw = !isSolar ? null : solarIdx === 0 ? 3 : solarIdx === 1 ? 5 : solarIdx === 2 ? (Number(solarInput) > 5 && Number(solarInput) <= 1000 ? Number(solarInput) : null) : null;
+  const { data: solarQuote, isFetching: solarQuoting } = useSolarQuote(isSolar ? solarKw : null);
+  useEffect(() => { if (isSolar) onDraftChange({ optionId, day, slotMins, solarKw }); }, [solarKw]); // eslint-disable-line react-hooks/exhaustive-deps
+  const baseOption = options.find((o) => o.id === optionId) ?? null;
+  const option = !isSolar
+    ? baseOption
+    : baseOption && solarQuote && solarQuote.price_option_id === baseOption.id && !solarQuoting
+      ? ({ ...baseOption, price: solarQuote.price, strikethrough_price: solarIdx === 2 ? null : baseOption.strikethrough_price } as SegmentService)
+      : null;
+  const mins = Number(option?.duration_minutes ?? baseOption?.duration_minutes) || 60;
 
   const { data: state } = useServiceHours(serviceKey);
   const { data: gate } = useBookNowAllowed(serviceKey);
   const isToday = day === days[0].key;
-  const nowOk = isToday && !!gate?.allowed && (state == null || state.can_order);
+  const nowOk = !isSolar && isToday && !!gate?.allowed && (state == null || state.can_order);
 
   const openM = timeToMinutes(state?.open_time);
   const closeM = timeToMinutes(state?.close_time);
@@ -89,7 +101,7 @@ export function CleanScheduleScreen({
     for (let t = m; t < m + mins; t += 30) if (fullSlots.has(`${day}|${t}`)) return true;
     return false;
   };
-  const loaded = !!option && !!fullSlots && !isFetching;
+  const loaded = !!baseOption && !!fullSlots && !isFetching;
   const dayFull = loaded && !nowOk && visible.every((x) => isFull(x.mins));
 
   // Pre-select earliest available (Now first when offered); drop invalid choice.
@@ -126,7 +138,7 @@ export function CleanScheduleScreen({
     setBusy(true);
     try {
       await (slot
-        ? onContinue(option, { mode: "later", day, slotId: slot.mins, slotLabel: slot.label, slotRange: slot.range, serviceKey })
+        ? onContinue(option, { mode: "later", day, slotId: slot.mins, slotLabel: slot.label, slotRange: slot.range, serviceKey, ...(isSolar && solarKw != null ? { solarKw } : {}) })
         : onContinue(option, { mode: "now", serviceKey }));
     } finally {
       setBusy(false);
@@ -152,6 +164,9 @@ export function CleanScheduleScreen({
           <AddressLine text={addressLine} changeLabel={s.change} addLabel={s.addAddr} onChange={onChangeAddress} />
         </div>
 
+        {isSolar ? (
+          <SolarSizePicker options={options} optionId={optionId} onPick={setOptionId} kwInput={solarInput} onKwInput={setSolarInput} lang={lang} />
+        ) : (<>
         <h3 className="mt-6 text-base font-extrabold text-foreground">{isAuto ? s.vehicle : s.duration}</h3>
         <div className="mt-3 grid grid-cols-3 gap-2.5">
           {options.map((o) => (
@@ -159,6 +174,7 @@ export function CleanScheduleScreen({
               original={o.strikethrough_price != null ? Number(o.strikethrough_price) : null} active={o.id === optionId} onClick={() => setOptionId(o.id)} />
           ))}
         </div>
+        </>)}
 
         <h3 className="mt-6 text-base font-extrabold text-foreground">{s.day}</h3>
         <ScrollRow className="mt-3 gap-2.5">
@@ -167,7 +183,7 @@ export function CleanScheduleScreen({
           ))}
         </ScrollRow>
 
-        {option && (dayFull || (loaded && shownGroups.length === 0)) ? (
+        {baseOption && (dayFull || (loaded && shownGroups.length === 0)) ? (
           <div className="mt-6 rounded-[20px] bg-surface-soft p-5 text-center">
             <FullCalendarArt fullLabel={s.full} />
             <p className="mt-3 text-base font-extrabold text-foreground">{dayIdx === 0 ? s.dayFull : s.dayFullOther}</p>
@@ -209,15 +225,58 @@ export function CleanScheduleScreen({
           </>
         )}
 
-        {isAuto && <IncludedCard serviceKey={serviceKey} option={option} lang={lang} />}
+        {(isAuto || isSolar) && <IncludedCard serviceKey={serviceKey} option={option} lang={lang} />}
       </div>
 
       <div className="fixed inset-x-0 bottom-0 border-t border-border bg-background px-5 py-3 safe-bottom">
         <button disabled={!canContinue || busy} onClick={() => void go()} className="mx-auto block w-full max-w-md rounded-[16px] bg-primary py-4 text-base font-extrabold text-primary-foreground disabled:opacity-40">
-          {busy ? "…" : <>{s.cont}{option ? ` · ₹${Number(option.price)}` : ""}</>}
+          {busy ? "…" : <>{s.cont}{option ? ` · ₹${Number(option.price)}${isSolar ? " + GST" : ""}` : ""}</>}
         </button>
       </div>
     </div>
+  );
+}
+
+/** Clean Solar: pick the system size; above 5 kW the customer types the exact kW. Prices come from Command Center. */
+function SolarSizePicker({ options, optionId, onPick, kwInput, onKwInput, lang }: {
+  options: SegmentService[]; optionId: string | null; onPick: (id: string) => void; kwInput: string; onKwInput: (v: string) => void; lang: string;
+}) {
+  const mr = lang === "mr";
+  const idx = options.findIndex((o) => o.id === optionId);
+  const extra = options[2];
+  const kwNum = Number(kwInput);
+  const kwBad = kwInput !== "" && !(kwNum > 5 && kwNum <= 1000);
+  return (
+    <>
+      <h3 className="mt-6 text-base font-extrabold text-foreground">{mr ? "तुमची सोलर सिस्टम किती kW ची आहे?" : "Aapka solar system kitne kW ka hai?"}</h3>
+      <div className="mt-3 space-y-2.5">
+        {options.slice(0, 3).map((o, i) => {
+          const active = o.id === optionId;
+          const price = Number(o.price);
+          const orig = o.strikethrough_price != null ? Number(o.strikethrough_price) : null;
+          return (
+            <button key={o.id} onClick={() => onPick(o.id)} className={`grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-[16px] border-2 p-3.5 text-left ${active ? "border-primary bg-primary/5" : "border-border bg-card"}`}>
+              <span className="min-w-0 truncate text-sm font-extrabold text-foreground">{o.duration_label}</span>
+              <span className="shrink-0 text-right text-sm font-extrabold text-foreground">
+                {orig != null && orig > price && <span className="mr-1 text-xs font-semibold text-muted-foreground line-through">₹{orig}</span>}
+                {i === 2 ? (mr ? `+₹${price} प्रति kW` : `+₹${price}/extra kW`) : `₹${price}`}
+                <span className="ml-1 text-xs font-semibold text-muted-foreground">+ GST</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {idx === 2 && extra && (
+        <div className="mt-3 rounded-[16px] border border-border bg-card p-3.5">
+          <label htmlFor="solar-kw" className="text-sm font-bold text-foreground">{mr ? "सिस्टम साइज (kW)" : "System size (kW)"}</label>
+          <input id="solar-kw" inputMode="decimal" type="number" min={6} step="0.5" value={kwInput} onChange={(e) => onKwInput(e.target.value)}
+            placeholder="e.g. 7" className="mt-2 w-full rounded-[12px] border border-border bg-background px-3 py-2.5 text-base font-bold text-foreground outline-hidden focus:border-primary" />
+          <p className={`mt-1.5 text-xs font-semibold ${kwBad ? "text-destructive" : "text-muted-foreground"}`}>
+            {kwBad ? (mr ? "5 kW पेक्षा जास्त टाका" : "5 kW se zyada daalein") : (mr ? `5 kW नंतर प्रत्येक kW ला ₹${Number(extra.price)} + GST` : `5 kW ke baad har kW ka ₹${Number(extra.price)} + GST`)}
+          </p>
+        </div>
+      )}
+    </>
   );
 }
 

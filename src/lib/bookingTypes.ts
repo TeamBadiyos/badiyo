@@ -41,4 +41,4 @@ export type SelectedSlot = ({ mode: "now" }
       slotId: number; // start time, minutes since midnight (e.g. 630 = 10:30 AM)
       slotLabel: string;
       slotRange: string;
-    }) & { serviceKey?: "clean" | "wash" };
+    }) & { serviceKey?: "clean" | "wash" | "solar"; /** Clean Solar system size in kW. */ solarKw?: number };

@@ -62,6 +62,9 @@ export function CleanTab({
   const nextOpen = closed ? formatNextOpen(maidState?.next_open_at ?? maidState?.resume_at) : null;
   const { data: maidContent, isPending: maidPending } = useServiceContent("clean");
   const { data: washContent, isPending: washPending } = useServiceContent("wash");
+  const { data: solarRaw } = useServiceHours("solar");
+  const solarState = localizeState(solarRaw);
+  const { data: solarContent } = useServiceContent("solar");
   const loading = maidPending || washPending || maidHoursPending;
 
   const autoCatIds = new Set(categories.filter((x) => /auto|wash/i.test(x.name)).map((x) => x.id));
@@ -89,6 +92,8 @@ export function CleanTab({
   };
   const maidOptions = buildOptions(maidContent, false);
   const washOptions = buildOptions(washContent, true);
+  // Solar only shows Command Center options (never the category fallback).
+  const solarOptions = (solarContent?.options?.length ? buildOptions(solarContent, false) : []).slice(0, 3);
 
   type Draft = CleanBookingDraft;
   // Restored from the shared draft so back from Checkout reopens the same booking page.
@@ -101,13 +106,18 @@ export function CleanTab({
     });
   const shown = draft != null;
   // A preselected option decides Maid vs Wash (e.g. opened from search).
-  const isWashDraft = draft?.optionId
+  const isSolarDraft = !!draft?.solar;
+  const isWashDraft = isSolarDraft ? false : draft?.optionId
     ? washOptions.some((o) => o.id === draft.optionId) || (!maidOptions.some((o) => o.id === draft.optionId) && draft.auto)
     : !!draft?.auto;
   const [detail, setDetail] = useState<Detail | null>(null);
   const openBooking = (auto: boolean, optionId?: string | null) => {
     setDetail(null);
     setDraft({ auto, optionId: optionId ?? null, day: null, slotMins: null });
+  };
+  const openSolar = () => {
+    setDetail(null);
+    setDraft({ auto: false, optionId: null, day: null, slotMins: null, solar: true, solarKw: null });
   };
   const close = () => setDraft(null);
   // Address sheet opens on top of the booking page; booking stays underneath.
@@ -209,6 +219,17 @@ export function CleanTab({
             <ServiceCard title={pick(lang, washContent?.hero?.card_title, washContent?.hero?.card_title_mr) || s.washCard} status={statusLine(washState)} closed={!washState || !washState.can_order} img={washContent?.hero?.image_url || ""} onClick={() => openBooking(true)} />
           )}
         </div>
+        {solarOptions.length > 0 && solarState && solarState.status !== "hidden" && (
+          <SolarCard
+            title={lang === "mr" ? solarContent?.hero?.card_title_mr || "सोलर सफाई" : "Solar Cleaning"}
+            img={solarContent?.hero?.image_url || maidContent?.hero?.image_url || ""}
+            price={Number(solarOptions[0]?.price)}
+            original={solarOptions[0]?.strikethrough_price != null ? Number(solarOptions[0].strikethrough_price) : null}
+            state={solarState}
+            lang={lang}
+            onClick={openSolar}
+          />
+        )}
 
         {maidCards.length > 0 && (
           <>
@@ -270,15 +291,17 @@ export function CleanTab({
 
       {shown && draft && (
         <CleanScheduleScreen
-          key={isWashDraft ? "wash" : "clean"}
-          options={isWashDraft ? washOptions : maidOptions}
+          key={isSolarDraft ? "solar" : isWashDraft ? "wash" : "clean"}
+          options={isSolarDraft ? solarOptions : isWashDraft ? washOptions : maidOptions}
           isAuto={isWashDraft}
-          serviceKey={isWashDraft ? "wash" : "clean"}
-          title={isWashDraft
+          serviceKey={isSolarDraft ? "solar" : isWashDraft ? "wash" : "clean"}
+          title={isSolarDraft
+            ? pick(lang, solarContent?.hero?.card_title, solarContent?.hero?.card_title_mr) || (lang === "mr" ? "सोलर क्लीनिंग" : "Solar Cleaning")
+            : isWashDraft
             ? pick(lang, washContent?.hero?.card_title, washContent?.hero?.card_title_mr) || s.wash
             : pick(lang, maidContent?.hero?.card_title, maidContent?.hero?.card_title_mr) || s.maid}
           addressLine={addressLine}
-          draft={{ optionId: draft.optionId, day: draft.day, slotMins: draft.slotMins }}
+          draft={{ optionId: draft.optionId, day: draft.day, slotMins: draft.slotMins, solarKw: draft.solarKw ?? null }}
           fallbackImage={(o) => ""}
           onDraftChange={(d) => setDraft((p) => (p ? { ...p, ...d } : p))}
           onChangeAddress={changeAddress}
@@ -335,6 +358,41 @@ function ServiceCard({ title, status, closed, img, onClick }: { title: string; s
         <span className={`mt-1 flex items-center gap-1 whitespace-nowrap text-[11px] font-semibold leading-none ${closed ? "text-muted-foreground" : "text-primary"}`}>
           {!closed && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />}
           <span>{status}</span>
+        </span>
+      </div>
+    </button>
+  );
+}
+
+/** Full-width Clean Solar card: NEW badge, "₹299 ₹149 + GST se shuru", next free slot; respects Live / Coming Soon. */
+function SolarCard({ title, img, price, original, state, lang, onClick }: {
+  title: string; img: string; price: number; original: number | null; state: ServiceState; lang: string; onClick: () => void;
+}) {
+  const mr = lang === "mr";
+  const comingSoon = state.status === "coming_soon";
+  const { data: next } = useNextFreeSlot("solar", state, !comingSoon);
+  const status = comingSoon
+    ? (mr ? "लवकरच येत आहे" : "Coming Soon")
+    : next
+      ? (mr ? `${next.day === "today" ? "आज" : "उद्या"} ${next.label} पासून स्लॉट` : `${next.day === "today" ? "Aaj" : "Kal"} ${next.label} se slot`)
+      : (mr ? "पुढील स्लॉट पहा" : "Slot dekhein");
+  const off = !comingSoon && !!next;
+  return (
+    <button onClick={comingSoon ? undefined : onClick} disabled={comingSoon} aria-label={title}
+      className="relative mt-3 flex min-h-[104px] w-full flex-col justify-end overflow-visible rounded-[18px] bg-card p-3 text-left service-glow transition active:scale-[0.99] disabled:active:scale-100">
+      {img && <FadeImg src={img} className="pointer-events-none absolute bottom-0 right-2 h-[125%] w-auto max-w-[45%] object-contain object-bottom" />}
+      <span className="absolute left-3 top-2.5 rounded-full bg-warning px-2 py-0.5 text-[10px] font-extrabold leading-none text-foreground">NEW</span>
+      <div className="relative mt-5 w-[58%] min-w-0">
+        <span className="block text-[18px] font-extrabold leading-tight text-foreground">{title}{"\u00A0"}<span className="font-bold">›</span></span>
+        {Number.isFinite(price) && (
+          <span className="mt-1 block text-xs font-bold text-foreground">
+            {original != null && original > price && <span className="mr-1 font-semibold text-muted-foreground line-through">₹{original}</span>}
+            ₹{price} + GST {mr ? "पासून" : "se shuru"}
+          </span>
+        )}
+        <span className={`mt-1 flex items-center gap-1 text-[11px] font-semibold leading-none ${off ? "text-primary" : "text-muted-foreground"}`}>
+          {off && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />}
+          <span className="truncate">{status}</span>
         </span>
       </div>
     </button>

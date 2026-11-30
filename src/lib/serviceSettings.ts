@@ -5,8 +5,8 @@ import { useGstPercent } from "@/lib/gst";
 import type { ServiceState } from "@/lib/serviceHours";
 import { localSrc, syncImages } from "@/lib/imageStore";
 
-/** Clean Home = 'clean', Car & Bike Wash = 'wash'. Public RPCs, city-aware. */
-export type CleanServiceKey = "clean" | "wash";
+/** Clean Home = 'clean', Car & Bike Wash = 'wash', Clean Solar = 'solar'. Public RPCs, city-aware. */
+export type CleanServiceKey = "clean" | "wash" | "solar";
 export type ContentServiceKey = CleanServiceKey | "courier";
 
 const rpc = ((fn: string, args: Record<string, unknown>) =>
@@ -121,6 +121,27 @@ export function useBookingQuote(priceOptionId: string | null | undefined) {
   });
 }
 
+export type SolarQuote = BookingQuote & { price_option_id: string; solar_system_kw: number };
+
+/** Server price for a Clean Solar system size (tier or per-extra-kW, from Command Center). */
+export function useSolarQuote(kw: number | null | undefined) {
+  const cityId = useCustomerCityId();
+  return useQuery({
+    queryKey: ["app-solar-quote", kw, cityId],
+    enabled: kw != null && Number.isFinite(kw) && kw > 0,
+    staleTime: 60_000,
+    queryFn: async (): Promise<SolarQuote | null> => {
+      const { data, error } = await rpc("app_solar_quote", { _system_kw: kw, _city_id: cityId });
+      if (error || !data) return null;
+      const d = data as Record<string, unknown>;
+      return {
+        price: Number(d["price"]), gst_rate: Number(d["gst_rate"]), gst_amount: Number(d["gst_amount"]), total: Number(d["total"]),
+        price_option_id: String(d["price_option_id"]), solar_system_kw: Number(d["solar_system_kw"]),
+      };
+    },
+  });
+}
+
 /** GST % for this price option from the backend quote; falls back to the general rate. */
 export function useBookingGstPercent(priceOptionId: string | null | undefined): number {
   const fallback = useGstPercent();
@@ -139,6 +160,9 @@ export type ServiceContent = {
   banner?: { slabs?: BannerSlab[] | null; texts?: Partial<Record<BannerTextKey, ContentBanner>> | null } | null;
   campaign?: ContentBanner & { active?: boolean; enabled?: boolean; link?: string | null };
   details?: ContentDetails;
+  /** Things the customer must keep ready (Command Center). */
+  requirements?: string[] | null;
+  scheduled_only?: boolean | null;
 };
 export type BannerSlab = { from?: string | null; to?: string | null; label?: string | null; image_url?: string | null; text_color?: "light" | "dark" | null };
 export type BannerTextKey = "open_free" | "open_busy" | "closed" | "holiday";
