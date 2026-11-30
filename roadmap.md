@@ -1,5 +1,10 @@
 # Roadmap
 
+## Solar image sizing and pre-bill prices
+- [x] Keep Solar image transparent, bottom-right and clear of the cards above
+- [x] Remove pre-bill + GST labels without changing bill calculations
+- [x] Verify live Command Center image on desktop/mobile and 7 kW price labels in isolated preview; five regression tests pass; no publish or payment taken
+
 ## Solar payment recovery
 - [x] Save kW and server-selected option in pending order and Razorpay notes before checkout
 - [x] Recover Solar kW/option/city from saved payload; preserve non-Solar recovery

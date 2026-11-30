@@ -225,7 +225,7 @@ export function CleanTab({
         {solarOptions.length > 0 && solarState && isSolarCardVisible(solarState) && (
           <SolarCard
             title={lang === "mr" ? solarContent?.hero?.card_title_mr || "सोलर सफाई" : "Solar Cleaning"}
-            img={solarContent?.hero?.image_url || solarOptions[0]?.image_url || solarExpertAsset.url}
+            img={solarContent?.hero?.image_url || solarExpertAsset.url}
             status={statusLine(solarState)}
             closed={!solarState.can_order}
             onClick={openSolar}
@@ -371,9 +371,9 @@ function SolarCard({ title, img, status, closed, onClick }: {
 }) {
   return (
     <Button variant="ghost" onClick={onClick} aria-label={title}
-      className="service-glow relative mt-3 flex h-auto min-h-[96px] w-full flex-col items-start justify-end gap-0 overflow-visible whitespace-normal rounded-[18px] bg-card p-2.5 text-left transition hover:bg-card active:scale-[0.98]">
-      {img && <FadeImg src={img} className="pointer-events-none absolute bottom-0 right-0 h-[135%] w-auto max-w-[46%] object-contain object-bottom" />}
-      <div className="relative w-[50%] min-w-0">
+      className="service-glow relative mt-10 flex h-[96px] w-full flex-col items-start justify-end gap-0 overflow-visible whitespace-normal rounded-[18px] bg-card p-2.5 text-left transition hover:bg-card active:scale-[0.98]">
+      {img && <FadeImg src={img} className="pointer-events-none absolute bottom-0 right-0 h-[130px] w-auto max-w-[60%] bg-transparent object-contain object-bottom-right" />}
+      <div className="relative w-[40%] min-w-0">
         <span className="break-words text-[18px] font-extrabold leading-[1.12] text-foreground">{title}{"\u00A0"}<span className="whitespace-nowrap text-[18px] font-bold text-foreground">›</span></span>
         <span className={`mt-1 flex items-center gap-1 whitespace-nowrap text-[11px] font-semibold leading-none ${closed ? "text-muted-foreground" : "text-primary"}`}>
           {!closed && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />}

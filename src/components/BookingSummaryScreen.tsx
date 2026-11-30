@@ -171,7 +171,7 @@ export function BookingSummaryScreen({
               <p className="truncate text-base font-extrabold text-foreground">{lineTitle}</p>
               <p className="mt-0.5 text-sm text-muted-foreground">{whenLabel(slot, L, s.now)}</p>
               <p className="mt-0.5 text-sm font-extrabold text-foreground">
-                ₹{rs(price)}{isSolar && <span className="ml-1 text-xs font-semibold text-muted-foreground">+ GST</span>}
+                ₹{rs(price)}
                 {original > price && <span className="ml-1.5 text-xs font-semibold text-muted-foreground line-through">₹{rs(original)}</span>}
               </p>
             </div>

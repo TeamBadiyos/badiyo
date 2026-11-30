@@ -230,7 +230,7 @@ export function CleanScheduleScreen({
 
       <div className="fixed inset-x-0 bottom-0 border-t border-border bg-background px-5 py-3 safe-bottom">
         <button disabled={!canContinue || busy} onClick={() => void go()} className="mx-auto block w-full max-w-md rounded-[16px] bg-primary py-4 text-base font-extrabold text-primary-foreground disabled:opacity-40">
-          {busy ? "…" : <>{s.cont}{option ? ` · ₹${Number(option.price)}${isSolar ? " + GST" : ""}` : ""}</>}
+          {busy ? "…" : <>{s.cont}{option ? ` · ₹${Number(option.price)}` : ""}</>}
         </button>
       </div>
     </div>
@@ -260,7 +260,6 @@ function SolarSizePicker({ options, optionId, onPick, kwInput, onKwInput, lang }
               <span className="shrink-0 text-right text-sm font-extrabold text-foreground">
                 {orig != null && orig > price && <span className="mr-1 text-xs font-semibold text-muted-foreground line-through">₹{orig}</span>}
                 {i === 2 ? (mr ? `+₹${price} प्रति kW` : `+₹${price}/extra kW`) : `₹${price}`}
-                <span className="ml-1 text-xs font-semibold text-muted-foreground">+ GST</span>
               </span>
             </button>
           );
@@ -272,7 +271,7 @@ function SolarSizePicker({ options, optionId, onPick, kwInput, onKwInput, lang }
           <input id="solar-kw" inputMode="decimal" type="number" min={6} step="0.5" value={kwInput} onChange={(e) => onKwInput(e.target.value)}
             placeholder="e.g. 7" className="mt-2 w-full rounded-[12px] border border-border bg-background px-3 py-2.5 text-base font-bold text-foreground outline-hidden focus:border-primary" />
           <p className={`mt-1.5 text-xs font-semibold ${kwBad ? "text-destructive" : "text-muted-foreground"}`}>
-            {kwBad ? (mr ? "5 kW पेक्षा जास्त टाका" : "5 kW se zyada daalein") : (mr ? `5 kW नंतर प्रत्येक kW ला ₹${Number(extra.price)} + GST` : `5 kW ke baad har kW ka ₹${Number(extra.price)} + GST`)}
+            {kwBad ? (mr ? "5 kW पेक्षा जास्त टाका" : "5 kW se zyada daalein") : (mr ? `5 kW नंतर प्रत्येक kW ला ₹${Number(extra.price)}` : `5 kW ke baad har kW ka ₹${Number(extra.price)}`)}
           </p>
         </div>
       )}
