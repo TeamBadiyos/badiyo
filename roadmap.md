@@ -4,7 +4,7 @@
 - [x] Save kW and server-selected option in pending order and Razorpay notes before checkout
 - [x] Recover Solar kW/option/city from saved payload; preserve non-Solar recovery
 - [x] Keep Command Center image priority with current image fallback
-- [ ] Run server-order and rollback-only live recovery regressions
+- [x] Pass server-order safety tests and live rollback-only 3/7 kW recovery/price/retry checks; no real payment taken
 
 ## Solar card simplification
 - [x] Remove badge/prices and use Solar hours; prefer its Command Center image with supplied transparent expert fallback
