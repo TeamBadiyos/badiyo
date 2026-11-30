@@ -27,7 +27,7 @@ BEGIN
     IF fixture.user_id IS NULL THEN RAISE EXCEPTION 'No located customer fixture available'; END IF;
 
     FOREACH kw IN ARRAY ARRAY[3::numeric,7::numeric] LOOP
-      quote := public.app_solar_quote(kw,fixture.city_id);
+      quote := public.app_solar_quote(_city_id => fixture.city_id, _system_kw => kw);
       option_id := (quote->>'price_option_id')::uuid;
       SELECT s.category_id,coalesce(o.estimated_minutes,o.duration_minutes)
         INTO category_id,minutes
