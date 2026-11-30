@@ -3,6 +3,7 @@
 // (flat/floor + name + phone). When both are complete, "Select vehicle" opens
 // the full-screen Vehicle page; "+ Add stop" opens the multi-stop editor.
 import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, Clock, MapPin, X } from "lucide-react";
 import { toast } from "sonner";
@@ -22,13 +23,12 @@ import {
 import { useServiceContent } from "@/lib/serviceSettings";
 import { localSrc } from "@/lib/imageStore";
 import { pickSlab, useIstMinute } from "@/components/clean/CleanTab";
+import { parcelOrderingAllowed, parcelStopComplete as complete, syncParcelHeader } from "./parcelFlowModel";
 
 const T = {
   en: { title: "Send anything, anywhere in the city", sub: "Doorstep pickup · Live tracking · OTP delivery", pickupTitle: "Select pickup location", dropTitle: "Select drop location" },
   mr: { title: "शहरात कुठेही, काहीही पाठवा", sub: "दारातून पिकअप · लाईव्ह ट्रॅकिंग · OTP डिलिव्हरी", pickupTitle: "पिकअप लोकेशन निवडा", dropTitle: "ड्रॉप लोकेशन निवडा" },
 };
-
-const complete = (st?: ParcelStop) => !!st && hasCoords(st.addr) && st.name.trim().length > 0 && phone10(st.phone).length === 10;
 
 export function ParcelHome({
   pickup: defaultPickup,
@@ -66,6 +66,9 @@ export function ParcelHome({
     });
   const [picker, setPicker] = useState<"pickup" | "drop" | null>(null);
   const [details, setDetails] = useState<"pickup" | "drop" | null>(null);
+  useEffect(() => {
+    save((d) => syncParcelHeader(d, defaultPickup));
+  }, [defaultPickup]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pickupStop = draft.stops.find((x) => x.key === "P1") ?? draft.stops.find((x) => x.type === "pickup");
   const dropStop = draft.stops.find((x) => x.type === "drop");
@@ -98,6 +101,7 @@ export function ParcelHome({
 
   const go = (entry: "vehicle" | "multi") => {
     if (!enabled) return toast(c.comingSoon);
+    if (!parcelOrderingAllowed(state)) return toast.error(state?.message_en || (opensAt ? fill(c.closedNow, { t: opensAt }) : c.comingSoon));
     if (entry === "vehicle") {
       if (!complete(pickupStop)) return openRow("pickup");
       if (!complete(dropStop)) return openRow("drop");
@@ -112,26 +116,30 @@ export function ParcelHome({
   return (
     <div>
       <LocationPickerSheet
+        serviceCheck="courier"
         open={picker !== null}
         activeId={picker === "pickup" ? (pickupAddr?.id ?? null) : (dropAddr?.id ?? null)}
         title={picker === "pickup" ? s.pickupTitle : s.dropTitle}
         onClose={() => setPicker(null)}
         onSelect={(a) => {
           const w = picker;
-          setPicker(null);
-          if (!w || !hasCoords(a)) return;
+          if (!w) return;
+          if (!hasCoords(a)) return toast.error("Confirm the address on the map before continuing.");
           update(w, { addr: a as ParcelAddr });
+          setPicker(null);
           setDetails(w);
         }}
       />
-      {details && (
+      {details && (details === "pickup" ? pickupStop : dropStop) && (
         <DetailsSheet
+          key={details}
           kind={details}
-          stop={(details === "pickup" ? pickupStop : dropStop)!}
+          stop={(details === "pickup" ? pickupStop : dropStop) ?? { key: "", type: details, addr: null, name: "", phone: "" }}
           me={me}
           onChangeAddr={() => { const w = details; setDetails(null); setPicker(w); }}
           onPickRecent={(a) => update(details, { addr: a })}
           onSave={(patch) => { update(details, patch); setDetails(null); }}
+          onDraft={(patch) => update(details, patch)}
           onClose={() => setDetails(null)}
         />
       )}
@@ -181,13 +189,15 @@ export function ParcelHome({
         {multiCount > 2 && (
           <p className="mt-2 text-center text-xs font-bold text-muted-foreground">{fill(c.stops, { n: multiCount })}</p>
         )}
-        <button
+        <Button
           type="button"
           onClick={() => go(multiCount > 2 ? "multi" : "vehicle")}
-          className={`mt-4 flex w-full items-center justify-center gap-1 rounded-[16px] py-4 text-base font-extrabold ${ready ? "bg-primary text-primary-foreground shadow-soft" : "bg-muted text-muted-foreground"}`}
+          disabled={!enabled || !parcelOrderingAllowed(state)}
+          className={`mt-4 flex h-auto w-full items-center justify-center gap-1 rounded-[16px] py-4 text-base font-extrabold ${ready ? "bg-primary text-primary-foreground shadow-soft" : "bg-muted text-muted-foreground"}`}
         >
           {c.selectVehicleBtn} <ChevronRight className="h-5 w-5" />
-        </button>
+        </Button>
+        {state?.can_order === false && <p role="status" className="mt-2 text-center text-sm font-semibold text-muted-foreground">{(lang === "mr" ? state.message_mr : state.message_en) || (opensAt ? fill(c.closedNow, { t: opensAt }) : c.comingSoon)}</p>}
         <div className="mt-3 text-center">
           <button type="button" onClick={() => go("multi")} className="text-sm font-extrabold text-primary">{c.addStopLink}</button>
         </div>
@@ -199,7 +209,7 @@ export function ParcelHome({
 }
 
 function DetailsSheet({
-  kind, stop, me, onChangeAddr, onPickRecent, onSave, onClose,
+  kind, stop, me, onChangeAddr, onPickRecent, onSave, onDraft, onClose,
 }: {
   kind: "pickup" | "drop";
   stop: ParcelStop;
@@ -207,23 +217,26 @@ function DetailsSheet({
   onChangeAddr: () => void;
   onPickRecent: (a: ParcelAddr) => void;
   onSave: (p: Partial<ParcelStop>) => void;
+  onDraft: (p: Partial<ParcelStop>) => void;
   onClose: () => void;
 }) {
   const c = useParcelCopy();
-  useBackHandler(true, onClose);
   const isPick = kind === "pickup";
   const [flat, setFlat] = useState(stop.flat ?? "");
   const [name, setName] = useState(stop.name || (isPick ? me?.name ?? "" : ""));
   const [phone, setPhone] = useState(stop.phone || (isPick ? me?.phone ?? "" : ""));
+  const persist = () => onDraft({ flat, name, phone });
+  const close = () => { persist(); onClose(); };
+  useBackHandler(true, close);
   const recent = isPick ? [] : readRecentDrops().filter((r) => r.full_address !== stop.addr?.full_address);
   const ok = name.trim().length > 0 && phone10(phone).length === 10;
   const field = "w-full rounded-[14px] border border-border bg-background px-4 py-3 text-base text-foreground outline-none focus:border-primary";
   return (
-    <div className="fixed inset-0 z-50 flex flex-col justify-end bg-foreground/40" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex flex-col justify-end bg-foreground/40" onClick={close}>
       <div className="mx-auto max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-[24px] bg-card px-4 pb-4 pt-5 safe-bottom" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center">
           <h3 className="flex-1 text-lg font-extrabold text-foreground">{isPick ? c.senderTitle : c.receiverTitle}</h3>
-          <button type="button" onClick={onClose} aria-label="Close"><X className="h-5 w-5 text-muted-foreground" /></button>
+          <Button variant="ghost" size="icon" type="button" onClick={close} aria-label="Close"><X className="h-5 w-5 text-muted-foreground" /></Button>
         </div>
         <div className="mt-3 flex items-center gap-3 rounded-[14px] bg-muted/50 p-3">
           <MapPin className={`h-5 w-5 shrink-0 ${isPick ? "text-primary" : "text-destructive"}`} />
@@ -231,7 +244,7 @@ function DetailsSheet({
             <span className="block truncate text-sm font-extrabold text-foreground">{addrTitle(stop.addr)}</span>
             <span className="block truncate text-xs text-muted-foreground">{stop.addr?.full_address}</span>
           </span>
-          <button type="button" onClick={onChangeAddr} className="shrink-0 text-sm font-extrabold text-primary">{c.change}</button>
+          <Button variant="ghost" type="button" onClick={() => { persist(); onChangeAddr(); }} className="shrink-0 text-sm font-extrabold text-primary"><MapPin />{c.change}</Button>
         </div>
         {recent.length > 0 && (
           <div className="mt-3">

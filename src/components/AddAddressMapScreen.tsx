@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 import {
   endSearchSession,
   resolveSuggestion,
@@ -159,6 +160,7 @@ export function AddAddressMapScreen({
   const [zoneState, setZoneState] = useState<"idle" | "checking" | "in" | "out">(
     "idle",
   );
+  const [zoneNonce, setZoneNonce] = useState(0);
 
   const centerRef = useRef(center);
   centerRef.current = center;
@@ -341,7 +343,7 @@ export function AddAddressMapScreen({
   }, [center, geocodeNonce]);
 
   // Live serviceability for the current pin, so the user is told before they
-  // fill the whole form. A failed check never blocks saving.
+  // fill the whole form. Parcel selection requires a successful check.
   useEffect(() => {
     let cancelled = false;
     setZoneState("checking");
@@ -364,7 +366,7 @@ export function AddAddressMapScreen({
       cancelled = true;
       clearTimeout(t);
     };
-  }, [center, serviceCheck, segmentId]);
+  }, [center, serviceCheck, segmentId, zoneNonce]);
 
   const useCurrentLocation = (auto = false) => {
     if (locating) return;
@@ -454,7 +456,7 @@ export function AddAddressMapScreen({
     formValid &&
     autoAddress.trim().length > 0 &&
     !geocoding &&
-    (!blockOutsideZone || zoneState !== "out") &&
+    (!blockOutsideZone || zoneState === "in") &&
     !isSaving;
   const searchResultsOpen =
     !picked &&
@@ -475,6 +477,10 @@ export function AddAddressMapScreen({
   };
   const searchActive = searchResultsOpen || query.trim().length > 0;
   const handleBack = () => {
+    if (confirming) {
+      setConfirming(false);
+      return;
+    }
     if (searchActive) {
       closeSearch();
       return;
@@ -565,9 +571,9 @@ export function AddAddressMapScreen({
               <button type="button" onClick={() => setConfirming(false)} className="flex-1 rounded-[14px] border border-border px-4 py-3 text-sm font-bold text-foreground">
                 Edit
               </button>
-              <button type="button" onClick={confirmSave} className="flex-[2] rounded-[14px] bg-primary px-4 py-3 text-sm font-bold text-primary-foreground">
+              <Button type="button" disabled={!canSave} onClick={confirmSave} className="h-auto flex-[2] rounded-[14px] px-4 py-3 text-sm font-bold">
                 Confirm this location
-              </button>
+              </Button>
             </div>
           </div>
         </div>
@@ -738,6 +744,11 @@ export function AddAddressMapScreen({
             )}
 
             {/* Live serviceability for this pin */}
+            {blockOutsideZone && zoneState === "idle" && (
+              <Button variant="outline" type="button" onClick={() => setZoneNonce((n) => n + 1)} className="mt-2 h-auto whitespace-normal text-xs">
+                <RotateCw /> Couldn't check the delivery area. Retry
+              </Button>
+            )}
             {zoneState === "checking" && (
               <p className="mt-2 text-[11px] font-semibold text-muted-foreground">
                 Checking service area…
@@ -864,7 +875,7 @@ export function AddAddressMapScreen({
             )}
           </div>
 
-          {error && <p className="text-xs font-semibold text-red-600">{error}</p>}
+          {error && <p className="text-xs font-semibold text-destructive">{error}</p>}
 
           {!pinTrusted && (
             <button

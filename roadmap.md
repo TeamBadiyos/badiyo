@@ -1,5 +1,14 @@
 # Roadmap
 
+## Parcel address flow repair
+- [x] Keep coordinates after saving and repair saved addresses without a pin
+- [x] Allow temporary guest parcel addresses and check courier serviceability
+- [x] Preserve contacts and locations through single/multi-stop editing and back navigation
+- [x] Make goods selection and closed-service feedback actionable before checkout
+- [x] Run regression tests and isolated real-data preview pickup/drop → vehicle → checkout checks; do not publish
+- [ ] Signed-in saved-address/payment checks — customer sessions cannot be supplied for this externally managed Supabase project
+- [ ] Native map search/drag verification — Google Maps rejects the localhost browser origin; manual-address fallback and GPS pin tested
+
 ## Customer parcel OTP visibility
 - [x] Regenerate active pickup and pending drop codes after Vault restoration; rerun live SQL checks
 - [x] Owner-only unified OTP RPC with missing/expired code recovery

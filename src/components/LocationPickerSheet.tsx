@@ -24,6 +24,8 @@ import {
 } from "./LocationHelpDialog";
 import { toast } from "sonner";
 import { pushBackHandler } from "@/lib/backHandler";
+import { ADDRESS_SELECTION_FIELDS, hasAddressCoordinates, temporaryAddress } from "@/lib/addressSelection";
+import { checkCourierServiceability } from "@/lib/serviceability";
 
 
 export type SavedAddress = {
@@ -43,7 +45,7 @@ async function fetchAddresses(): Promise<SavedAddress[]> {
   if (!uid) return [];
   const { data, error } = await supabase
     .from("addresses")
-    .select("id, label, full_address, area, city, is_default, latitude, longitude")
+    .select(ADDRESS_SELECTION_FIELDS)
     .eq("user_id", uid)
     .order("created_at", { ascending: false });
   if (error) throw error;
@@ -54,6 +56,7 @@ export function LocationPickerSheet({
   open,
   activeId,
   title,
+  serviceCheck = "home",
   onClose,
   onSelect,
 }: {
@@ -61,6 +64,7 @@ export function LocationPickerSheet({
   activeId: string | null;
   /** Optional heading override (e.g. "Select pickup location"). */
   title?: string;
+  serviceCheck?: "home" | "courier";
   onClose: () => void;
   onSelect: (a: SavedAddress) => void;
 }) {
@@ -83,6 +87,29 @@ export function LocationPickerSheet({
   const [confirmDelete, setConfirmDelete] = useState<SavedAddress | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [recents, setRecents] = useState<AddressSuggestion[]>([]);
+  const [checkingAddress, setCheckingAddress] = useState<string | null>(null);
+  const selectSavedAddress = async (address: SavedAddress) => {
+    if (checkingAddress) return;
+    if (serviceCheck !== "courier") return onSelect(address);
+    if (!hasAddressCoordinates(address)) {
+      toast("Confirm this address on the map to add its location.");
+      setEditing(address);
+      return;
+    }
+    setCheckingAddress(address.id);
+    try {
+      const result = await checkCourierServiceability(address.latitude, address.longitude);
+      if (!result.serviceable) {
+        toast.error("Outside our parcel delivery area. Choose another location.");
+        return;
+      }
+      onSelect(address);
+    } catch {
+      toast.error("Couldn't check this location. Please try again.");
+    } finally {
+      setCheckingAddress(null);
+    }
+  };
   useEffect(() => {
     if (open) setRecents(getRecentPlaces());
   }, [open]);
@@ -179,7 +206,11 @@ export function LocationPickerSheet({
     mutationFn: async (input: PickedAddress) => {
       const { data: userData } = await getAuthUser();
       const uid = userData.user?.id;
-      if (!uid) throw new Error("Please sign in to save an address.");
+      if (!hasAddressCoordinates(input)) throw new Error("Please confirm a valid map location.");
+      if (!uid) {
+        if (serviceCheck === "courier") return temporaryAddress(input, crypto.randomUUID());
+        throw new Error("Please sign in to save an address.");
+      }
       await supabase.from("users").upsert({ id: uid }, { onConflict: "id" });
 
       const { data, error } = await supabase
@@ -195,7 +226,7 @@ export function LocationPickerSheet({
           longitude: input.longitude,
           is_default: addresses.length === 0,
         })
-        .select("id, label, full_address, area, city, is_default")
+        .select(ADDRESS_SELECTION_FIELDS)
         .single();
       if (error) throw error;
       const created = data as SavedAddress;
@@ -321,6 +352,7 @@ export function LocationPickerSheet({
     return (
       <div className="fixed inset-0 z-50 bg-background">
         <AddAddressMapScreen
+          serviceCheck={serviceCheck}
           initial={{
             id: editing.id,
             label: editing.label,
@@ -341,6 +373,7 @@ export function LocationPickerSheet({
     return (
       <div className="fixed inset-0 z-50 bg-background">
         <AddAddressMapScreen
+          serviceCheck={serviceCheck}
           initialPoint={mapPoint}
           onBack={() => {
             setShowMap(false);
@@ -521,7 +554,9 @@ export function LocationPickerSheet({
                         key={a.id}
                         role="button"
                         tabIndex={0}
-                        onClick={() => onSelect(a)}
+                        onClick={() => void selectSavedAddress(a)}
+                        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); void selectSavedAddress(a); } }}
+                        aria-disabled={checkingAddress !== null}
                         className={`flex w-full items-start gap-3 rounded-[16px] border p-3 text-left transition ${
                           active
                             ? "border-primary bg-primary/5"
@@ -529,7 +564,7 @@ export function LocationPickerSheet({
                         }`}
                       >
                         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10">
-                          <MapPin className="h-4 w-4 text-primary" />
+                          {checkingAddress === a.id ? <Loader2 className="h-4 w-4 animate-spin text-primary" /> : <MapPin className="h-4 w-4 text-primary" />}
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="text-sm font-bold text-foreground">

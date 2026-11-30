@@ -697,6 +697,7 @@ export function HomeScreen({
 
 
       <LocationPickerSheet
+        serviceCheck={tab === "parcel" ? "courier" : "home"}
         open={locationSheetOpen}
         activeId={activeAddress?.id ?? null}
         onClose={closeLocation}

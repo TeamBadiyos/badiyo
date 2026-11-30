@@ -5,12 +5,14 @@ import { keepPreviousData, useQueries, useQuery, useQueryClient } from "@tanstac
 import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpDown, Ban, Check, ChevronRight, Info, Loader2, Pencil, PlusCircle, Tag, Trash2, Wallet, X } from "lucide-react";
 import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
+import { Button } from "@/components/ui/button";
+import { nextStopKey } from "@/lib/addressSelection";
 import { useT } from "@/i18n";
 import { getAuthUser } from "@/lib/authUser";
 import { ensureSignedIn } from "@/lib/authGate";
 import { useBackHandler } from "@/lib/backHandler";
 import { hapticImpact } from "@/lib/haptics";
-import { fetchServiceState } from "@/lib/serviceHours";
+import { fetchServiceState, formatNextOpen, useServiceState } from "@/lib/serviceHours";
 import { courierErrorMessage } from "@/lib/courierError";
 import { invalidateWallet, useWalletSummary } from "@/lib/wallet";
 import { getPaymentPrefill } from "@/lib/paymentPrefill";
@@ -28,6 +30,7 @@ import { CouponSheet } from "@/components/CouponSheet";
 import { fetchCourierService, fetchCourierTypes, fetchCourierVehicles, type CourierVehicle } from "@/components/courier/courierData";
 import { ParcelMap, type MapPin } from "./ParcelMap";
 import { fill, rs, useParcelCopy } from "./parcelCopy";
+import { parcelLocationsComplete as stopsComplete, parcelOrderingAllowed, parcelStopComplete } from "./parcelFlowModel";
 import {
   addrTitle,
   clearDraft,
@@ -79,14 +82,11 @@ function fullLine(s: ParcelStop) {
   return f ? `${f}, ${a}` : a;
 }
 
-function stopsComplete(stops: ParcelStop[]) {
-  return stops.every((s) => hasCoords(s.addr));
-}
-
 /** Shared quote input built from the draft. */
 function quoteInput(d: ParcelDraft, city: string, vehicleId: string, typeId: string, coupon?: string | null) {
-  const p = d.stops.find((s) => s.type === "pickup")!.addr!;
-  const dr = d.stops.find((s) => s.type === "drop")!.addr!;
+  const p = d.stops.find((s) => s.type === "pickup")?.addr;
+  const dr = d.stops.find((s) => s.type === "drop")?.addr;
+  if (!hasCoords(p) || !hasCoords(dr)) throw new Error("Select pickup and drop locations before continuing.");
   return {
     city,
     vehicle_type_id: vehicleId,
@@ -150,7 +150,7 @@ export function ParcelFlow({ onBack, onBooked }: { onBack: () => void; onBooked:
       setDraft={setDraft}
       onBack={back}
       onBooked={(id) => {
-        draft.stops.filter((s) => s.type === "drop" && s.addr).forEach((s) => pushRecentDrop(s.addr!));
+        draft.stops.forEach((s) => { if (s.type === "drop" && s.addr) pushRecentDrop(s.addr); });
         clearDraft();
         onBooked(id);
       }}
@@ -223,13 +223,13 @@ function MultiStopStep({
     setDraft((d) => {
       const pickups = d.stops.filter((s) => s.type === "pickup");
       const drops = d.stops.filter((s) => s.type === "drop");
+      if (!pickups[0] || !drops[0]) return d;
       const stops = mode === "multiDrop" ? [pickups[0], ...drops] : [...pickups, drops[0]];
       return { ...d, mode, stops };
     });
   const add = () =>
     setDraft((d) => {
-      const n = d.stops.filter((s) => s.type === many).length + 1;
-      const s: ParcelStop = { key: `${many === "pickup" ? "P" : "D"}${n}`, type: many, addr: null, name: "", phone: "" };
+      const s: ParcelStop = { key: nextStopKey(d.stops, many), type: many, addr: null, name: "", phone: "" };
       const stops = many === "pickup" ? [...d.stops.filter((x) => x.type === "pickup"), s, ...d.stops.filter((x) => x.type === "drop")] : [...d.stops, s];
       return { ...d, stops };
     });
@@ -240,7 +240,7 @@ function MultiStopStep({
   const valid =
     draft.stops.length >= 3 &&
     stopsComplete(draft.stops) &&
-    draft.stops.every((s) => (s.key === "P1" && s.type === "pickup") || (s.name.trim() && phone10(s.phone).length === 10));
+    draft.stops.every(parcelStopComplete);
 
   return (
     <main className="min-h-screen w-full bg-surface-soft pb-32">
@@ -279,9 +279,7 @@ function MultiStopStep({
                 </span>
                 <ChevronRight className="h-4 w-4 text-muted-foreground" />
               </button>
-              {!(s.key === "P1" && s.type === "pickup") && (
-                <ContactFields name={s.name} phone={s.phone} onChange={(name, phone) => update(s.key, { name, phone })} />
-              )}
+              <ContactFields name={s.name} phone={s.phone} namePh={s.type === "pickup" ? c.senderName : c.receiverName} phonePh={s.type === "pickup" ? c.senderPhone : c.receiverPhone} onChange={(name, phone) => update(s.key, { name, phone })} />
             </section>
           ))}
         </div>
@@ -299,11 +297,14 @@ function MultiStopStep({
         </button>
       </BottomBar>
       <LocationPickerSheet
+        serviceCheck="courier"
         open={picking != null}
         activeId={null}
         onClose={() => setPicking(null)}
         onSelect={(a) => {
-          if (picking && hasCoords(a)) update(picking, { addr: a });
+          if (!picking) return;
+          if (!hasCoords(a)) return toast.error("Confirm the address on the map before continuing.");
+          update(picking, { addr: a });
           setPicking(null);
         }}
       />
@@ -326,7 +327,7 @@ function useCity(d: ParcelDraft) {
 }
 
 function pinsOf(d: ParcelDraft): MapPin[] {
-  return d.stops.filter((s) => hasCoords(s.addr)).map((s) => ({ lat: Number(s.addr!.latitude), lng: Number(s.addr!.longitude), kind: s.type }));
+  return d.stops.flatMap((s) => hasCoords(s.addr) ? [{ lat: s.addr.latitude, lng: s.addr.longitude, kind: s.type }] : []);
 }
 
 /* ---------------- Choose vehicle ---------------- */
@@ -351,6 +352,7 @@ function VehicleStep({
   useBackHandler(true, onBack);
   const signedIn = useSignedIn();
   const city = useCity(draft);
+  const { data: serviceState } = useServiceState("courier");
   const multi = draft.stops.length > 2;
   const ready = stopsComplete(draft.stops);
   const [info, setInfo] = useState<CourierVehicle | null>(null);
@@ -379,7 +381,10 @@ function VehicleStep({
       const tid = typeFor(v.id);
       return {
         queryKey: ["parcel-quote", v.id, tid, city, stopsKey, signedIn],
-        queryFn: () => fetchQuote(draft, city, v.id, tid!, signedIn),
+        queryFn: () => {
+          if (!tid) throw new Error(c.chooseGoods);
+          return fetchQuote(draft, city, v.id, tid, signedIn);
+        },
         enabled: ready && Boolean(tid) && (!multi || signedIn),
         staleTime: 60_000,
         retry: false,
@@ -389,7 +394,10 @@ function VehicleStep({
 
   const { data: limits } = useQuery({
     queryKey: ["courier_rate_limits", city, draft.vehicleId],
-    queryFn: () => courierGetRateLimits({ data: { city, vehicle_type_id: draft.vehicleId! } }),
+    queryFn: () => {
+      if (!draft.vehicleId) throw new Error(c.selectVehicle);
+      return courierGetRateLimits({ data: { city, vehicle_type_id: draft.vehicleId } });
+    },
     enabled: multi && signedIn && Boolean(draft.vehicleId),
     staleTime: 5 * 60_000,
   });
@@ -407,16 +415,21 @@ function VehicleStep({
   const over = limits ? pickups > limits.max_pickups || drops > limits.max_drops : false;
 
   const next = () => {
+    if (!parcelOrderingAllowed(serviceState)) return toast.error(serviceState?.message_en || c.comingSoon);
     if (!ready) return toast(c.needDrop);
     if (over && limits) return toast(fill(c.overLimit, { p: limits.max_pickups, d: limits.max_drops }));
+    if (!draft.typeId) {
+      document.getElementById("parcel-goods-types")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return toast(c.chooseGoods);
+    }
     if (price == null) return;
-    if (!draft.typeId) return toast(c.chooseGoods);
     onNext();
   };
   const swap = () =>
     setDraft((d) => {
       if (d.stops.length !== 2) return d;
       const [a, b] = d.stops;
+      if (!a || !b) return d;
       return { ...d, stops: [{ ...a, addr: b.addr, name: b.name, phone: b.phone, flat: b.flat }, { ...b, addr: a.addr, name: a.name, phone: a.phone, flat: a.flat }] };
     });
 
@@ -530,7 +543,7 @@ function VehicleStep({
           {sel?.error && <p className="text-xs font-semibold text-destructive">{courierErrorMessage(sel.error, c.priceError)}</p>}
         </div>
         {types.length > 0 && (
-          <div className="mt-4">
+          <div id="parcel-goods-types" className="mt-4 scroll-mb-32">
             <p className="text-sm font-extrabold text-foreground">{c.goodsType}</p>
             <div className="mt-2 flex flex-wrap gap-2">
               {types.map((ty) => {
@@ -553,14 +566,14 @@ function VehicleStep({
       </div>
 
       <BottomBar>
-        <button
+        <Button
           type="button"
           onClick={next}
-          disabled={price == null || !draft.typeId}
-          className="flex flex-1 items-center justify-center gap-2 rounded-[14px] bg-primary py-4 text-base font-extrabold text-primary-foreground disabled:opacity-60"
+          disabled={price == null || !parcelOrderingAllowed(serviceState)}
+          className="flex h-auto flex-1 items-center justify-center gap-2 whitespace-normal rounded-[14px] py-4 text-base font-extrabold disabled:opacity-60"
         >
-          {price == null ? t("common.loading") : !draft.typeId ? c.chooseGoods : fill(c.proceedPrice, { n: rs(Number(price)) })}
-        </button>
+          {serviceState?.can_order === false ? serviceState.message_en || c.comingSoon : sel?.error ? c.priceError : price == null ? t("common.loading") : !draft.typeId ? c.chooseGoods : fill(c.proceedPrice, { n: rs(Number(price)) })}
+        </Button>
       </BottomBar>
 
       {info && (
@@ -635,6 +648,7 @@ function CheckoutStep({
   const signedIn = useSignedIn();
   const city = useCity(draft);
   const multi = draft.stops.length > 2;
+  const { data: serviceState } = useServiceState("courier");
   const { data: me } = useQuery({ queryKey: ["parcel-me", signedIn], queryFn: fetchMe, enabled: signedIn });
   const { data: wallet } = useWalletSummary();
   const { data: vehicles = [] } = useQuery({ queryKey: ["courier_vehicles"], queryFn: fetchCourierVehicles, staleTime: 5 * 60_000 });
@@ -649,8 +663,11 @@ function CheckoutStep({
   const stopsKey = draft.stops.map((s) => `${s.key}:${s.addr?.latitude},${s.addr?.longitude}`).join("|");
   const { data: quote, isFetching, error } = useQuery({
     queryKey: ["parcel-quote-checkout", draft.vehicleId, draft.typeId, city, stopsKey, signedIn, draft.coupon],
-    queryFn: () => fetchQuote(draft, city, draft.vehicleId!, draft.typeId!, signedIn, draft.coupon),
-    enabled: Boolean(draft.vehicleId && draft.typeId),
+    queryFn: () => {
+      if (!draft.vehicleId || !draft.typeId) throw new Error(c.chooseGoods);
+      return fetchQuote(draft, city, draft.vehicleId, draft.typeId, signedIn, draft.coupon);
+    },
+    enabled: stopsComplete(draft.stops) && Boolean(draft.vehicleId && draft.typeId),
     placeholderData: keepPreviousData,
     retry: false,
   });
@@ -679,8 +696,9 @@ function CheckoutStep({
       const st = await fetchServiceState("courier");
       if (st && !st.can_order) throw new Error("SERVICE_CLOSED");
       const profile = me ?? (await fetchMe());
-      const p1 = draft.stops.find((s) => s.type === "pickup")!;
-      const d1 = draft.stops.find((s) => s.type === "drop")!;
+      const p1 = draft.stops.find((s) => s.type === "pickup");
+      const d1 = draft.stops.find((s) => s.type === "drop");
+      if (!p1 || !d1 || !draft.vehicleId || !draft.typeId || !stopsComplete(draft.stops)) throw new Error("Select pickup and drop locations before continuing.");
       const contact = (s: ParcelStop) =>
         s.key === "P1" && s.type === "pickup"
           ? { name: s.name.trim() || profile.name || "Customer", phone: phone10(s.phone).length === 10 ? phone10(s.phone) : profile.phone }
@@ -694,7 +712,8 @@ function CheckoutStep({
           data: { stops: draft.stops.map((s) => ({ key: s.key, type: s.type, lat: Number(s.addr?.latitude), lng: Number(s.addr?.longitude) })) },
         });
         stops = order.map((o) => {
-          const s = draft.stops.find((x) => x.key === o.key)!;
+          const s = draft.stops.find((x) => x.key === o.key);
+          if (!s) throw new Error("Please check your parcel stops before continuing.");
           const ct = contact(s);
           return { key: s.key, type: s.type, lat: Number(s.addr?.latitude), lng: Number(s.addr?.longitude), address: fullLine(s), contact_name: ct.name, contact_phone: ct.phone };
         });
@@ -706,7 +725,7 @@ function CheckoutStep({
       }
       const order = await courierCreateOrder({
         data: {
-          ...quoteInput(draft, city, draft.vehicleId!, draft.typeId!, draft.coupon),
+          ...quoteInput(draft, city, draft.vehicleId, draft.typeId, draft.coupon),
           pickup_address: fullLine(p1),
           pickup_contact_name: pc.name,
           pickup_contact_phone: pc.phone,
@@ -777,6 +796,8 @@ function CheckoutStep({
     <main className="min-h-screen w-full bg-surface-soft pb-32">
       <div className="mx-auto w-full max-w-md px-4 pt-[calc(var(--app-safe-top,0px)+20px)]">
         <Header title={c.checkout} onBack={onBack} />
+        {error && <p role="alert" className="mt-3 text-sm font-semibold text-destructive">{courierErrorMessage(error, c.priceError)}</p>}
+        {serviceState?.can_order === false && <p role="status" className="mt-3 text-sm font-semibold text-destructive">{serviceState.message_en || fill(c.closedNow, { t: formatNextOpen(serviceState.next_open_at ?? serviceState.resume_at) || "later" })}</p>}
 
         <section className="mt-4 rounded-[16px] bg-card p-4 shadow-soft">
           <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{c.route}</p>
@@ -891,7 +912,7 @@ function CheckoutStep({
         <button
           type="button"
           onClick={() => void pay()}
-          disabled={paying || !quote || isFetching || !confirmed}
+          disabled={paying || !quote || !!error || isFetching || !confirmed || !parcelOrderingAllowed(serviceState)}
           className="flex flex-1 items-center justify-center gap-2 rounded-[14px] bg-primary py-3.5 text-base font-extrabold text-primary-foreground active:scale-[0.99] disabled:opacity-60"
         >
           {paying && <Loader2 className="h-4 w-4 animate-spin" />}

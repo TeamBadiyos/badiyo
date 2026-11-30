@@ -2,6 +2,7 @@
 // multi-stop and Checkout (and back), so choices are never lost.
 import { supabase } from "@/integrations/supabase/client";
 import { getAuthUser } from "@/lib/authUser";
+import { hasAddressCoordinates } from "@/lib/addressSelection";
 
 export type ParcelAddr = {
   id: string;
@@ -24,6 +25,7 @@ export type ParcelStop = {
 };
 
 export type ParcelDraft = {
+  headerPickupId?: string | null;
   mode: "single" | "multiDrop" | "multiPickup";
   stops: ParcelStop[];
   vehicleId: string | null;
@@ -40,6 +42,7 @@ let mem: ParcelDraft | null = null;
 
 export function emptyDraft(pickup: ParcelAddr | null): ParcelDraft {
   return {
+    headerPickupId: pickup?.id ?? null,
     mode: "single",
     stops: [
       { key: "P1", type: "pickup", addr: pickup, name: "", phone: "" },
@@ -84,14 +87,14 @@ export function clearDraft() {
 }
 
 export function hasCoords(a: ParcelAddr | null | undefined): a is ParcelAddr & { latitude: number; longitude: number } {
-  return a?.latitude != null && a?.longitude != null;
+  return hasAddressCoordinates(a);
 }
 
 export function readRecentDrops(): ParcelAddr[] {
   if (typeof window === "undefined") return [];
   try {
     const list = JSON.parse(window.localStorage.getItem(RECENT) ?? "[]") as ParcelAddr[];
-    return Array.isArray(list) ? list.slice(0, 3) : [];
+    return Array.isArray(list) ? list.filter(hasCoords).slice(0, 3) : [];
   } catch {
     return [];
   }

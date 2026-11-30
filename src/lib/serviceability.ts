@@ -1,5 +1,6 @@
 import { getAuthUser } from "@/lib/authUser";
 import { supabase } from "@/integrations/supabase/client";
+import { checkPublicCourierLocation } from "@/lib/courierLocation.functions";
 
 export type ServiceabilityResult = {
   serviceable: boolean;
@@ -44,9 +45,13 @@ export async function checkCourierServiceability(
   if (lat == null || lng == null) {
     return { serviceable: false, zone_id: null, zone_name: null };
   }
+  const { data: auth } = await getAuthUser();
+  if (!auth.user) {
+    const result = await checkPublicCourierLocation({ data: { lat, lng } });
+    return { serviceable: result.serviceable, zone_id: null, zone_name: null };
+  }
   const { data, error } = await supabase.rpc("courier_check_serviceability" as never, {
-    _lat: lat,
-    _lng: lng,
+    _lat: lat, _lng: lng,
   } as never);
   if (error) throw error;
   return (data ?? { serviceable: false, zone_id: null, zone_name: null }) as unknown as ServiceabilityResult;
