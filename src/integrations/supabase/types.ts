@@ -855,6 +855,8 @@ export type Database = {
           snapshot_hourly_rate: number | null
           snapshot_hq_share: number | null
           snapshot_partner_payout: number | null
+          solar_payout_percent: number | null
+          solar_system_kw: number | null
           staff_note: string | null
           start_otp: string | null
           started_at: string | null
@@ -935,6 +937,8 @@ export type Database = {
           snapshot_hourly_rate?: number | null
           snapshot_hq_share?: number | null
           snapshot_partner_payout?: number | null
+          solar_payout_percent?: number | null
+          solar_system_kw?: number | null
           staff_note?: string | null
           start_otp?: string | null
           started_at?: string | null
@@ -1015,6 +1019,8 @@ export type Database = {
           snapshot_hourly_rate?: number | null
           snapshot_hq_share?: number | null
           snapshot_partner_payout?: number | null
+          solar_payout_percent?: number | null
+          solar_system_kw?: number | null
           staff_note?: string | null
           start_otp?: string | null
           started_at?: string | null
@@ -2694,6 +2700,8 @@ export type Database = {
           customer_price: number
           expert_payout: number
           is_active: boolean
+          offer_enabled: boolean
+          offer_price: number | null
           partner_commission: number
           price_option_id: string
           strikethrough_price: number | null
@@ -2704,6 +2712,8 @@ export type Database = {
           customer_price: number
           expert_payout?: number
           is_active?: boolean
+          offer_enabled?: boolean
+          offer_price?: number | null
           partner_commission?: number
           price_option_id: string
           strikethrough_price?: number | null
@@ -2714,6 +2724,8 @@ export type Database = {
           customer_price?: number
           expert_payout?: number
           is_active?: boolean
+          offer_enabled?: boolean
+          offer_price?: number | null
           partner_commission?: number
           price_option_id?: string
           strikethrough_price?: number | null
@@ -10666,6 +10678,8 @@ export type Database = {
           inclusions: string[]
           is_active: boolean
           label: string
+          offer_enabled: boolean
+          offer_price: number | null
           partner_commission: number | null
           service_id: string
           strikethrough_price: number | null
@@ -10688,6 +10702,8 @@ export type Database = {
           inclusions?: string[]
           is_active?: boolean
           label: string
+          offer_enabled?: boolean
+          offer_price?: number | null
           partner_commission?: number | null
           service_id: string
           strikethrough_price?: number | null
@@ -10710,6 +10726,8 @@ export type Database = {
           inclusions?: string[]
           is_active?: boolean
           label?: string
+          offer_enabled?: boolean
+          offer_price?: number | null
           partner_commission?: number | null
           service_id?: string
           strikethrough_price?: number | null
@@ -13315,6 +13333,8 @@ export type Database = {
           snapshot_hourly_rate: number | null
           snapshot_hq_share: number | null
           snapshot_partner_payout: number | null
+          solar_payout_percent: number | null
+          solar_system_kw: number | null
           staff_note: string | null
           start_otp: string | null
           started_at: string | null
@@ -13462,6 +13482,10 @@ export type Database = {
         Returns: Json
       }
       app_set_offer_notifications: { Args: { _on: boolean }; Returns: Json }
+      app_solar_quote: {
+        Args: { _city_id: string; _system_kw: number }
+        Returns: Json
+      }
       app_spin: {
         Args: { _device_id: string; _event_id: string; _request_id: string }
         Returns: Json
@@ -13888,6 +13912,8 @@ export type Database = {
           customer_price: number
           expert_payout: number
           is_active: boolean
+          offer_enabled: boolean
+          offer_price: number | null
           partner_commission: number
           price_option_id: string
           strikethrough_price: number | null
@@ -13969,6 +13995,8 @@ export type Database = {
           snapshot_hourly_rate: number | null
           snapshot_hq_share: number | null
           snapshot_partner_payout: number | null
+          solar_payout_percent: number | null
+          solar_system_kw: number | null
           staff_note: string | null
           start_otp: string | null
           started_at: string | null
@@ -17167,6 +17195,10 @@ export type Database = {
       staff_soft_delete_zone: {
         Args: { _reason: string; _zone_id: string }
         Returns: undefined
+      }
+      staff_solar_settings: {
+        Args: { _city_id: string; _patch?: Json }
+        Returns: Json
       }
       staff_spin_export: {
         Args: { _event_id: string }
