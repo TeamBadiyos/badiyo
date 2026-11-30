@@ -1,5 +1,10 @@
 # Roadmap
 
+## Solar card simplification
+- [x] Remove badge/prices and use Solar hours; prefer its Command Center image with supplied transparent expert fallback
+- [x] Hide Coming Soon Solar without changing Maid, Wash, or booking flow
+- [x] Verify visibility tests and isolated live-data desktop/mobile preview layout; normal preview opens sign-in
+
 ## Parcel address flow repair
 - [x] Keep coordinates after saving and repair saved addresses without a pin
 - [x] Allow temporary guest parcel addresses and check courier serviceability

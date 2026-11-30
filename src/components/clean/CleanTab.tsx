@@ -17,6 +17,9 @@ import { getCleanDraft, setCleanDraft, type CleanBookingDraft } from "@/lib/clea
 import { CardDetailsSheet, ContentCardTile, type DetailItem } from "./parts";
 
 import { FadeImg } from "./parts";
+import { Button } from "@/components/ui/button";
+import { isSolarCardVisible } from "@/lib/solarCardVisibility";
+import solarExpertAsset from "@/assets/solar-cleaning-expert.png.asset.json";
 
 const T = {
   en: {
@@ -219,14 +222,12 @@ export function CleanTab({
             <ServiceCard title={pick(lang, washContent?.hero?.card_title, washContent?.hero?.card_title_mr) || s.washCard} status={statusLine(washState)} closed={!washState || !washState.can_order} img={washContent?.hero?.image_url || ""} onClick={() => openBooking(true)} />
           )}
         </div>
-        {solarOptions.length > 0 && solarState && solarState.status !== "hidden" && (
+        {solarOptions.length > 0 && solarState && isSolarCardVisible(solarState) && (
           <SolarCard
             title={lang === "mr" ? solarContent?.hero?.card_title_mr || "सोलर सफाई" : "Solar Cleaning"}
-            img={solarContent?.hero?.image_url || maidContent?.hero?.image_url || ""}
-            price={Number(solarOptions[0]?.price)}
-            original={solarOptions[0]?.strikethrough_price != null ? Number(solarOptions[0].strikethrough_price) : null}
-            state={solarState}
-            lang={lang}
+            img={solarContent?.hero?.image_url || solarOptions[0]?.image_url || solarExpertAsset.url}
+            status={statusLine(solarState)}
+            closed={!solarState.can_order}
             onClick={openSolar}
           />
         )}
@@ -364,38 +365,22 @@ function ServiceCard({ title, status, closed, img, onClick }: { title: string; s
   );
 }
 
-/** Full-width Clean Solar card: NEW badge, "₹299 ₹149 + GST se shuru", next free slot; respects Live / Coming Soon. */
-function SolarCard({ title, img, price, original, state, lang, onClick }: {
-  title: string; img: string; price: number; original: number | null; state: ServiceState; lang: string; onClick: () => void;
+/** Same card treatment as Maid/Wash, with full-width space for the Solar image. */
+function SolarCard({ title, img, status, closed, onClick }: {
+  title: string; img: string; status: string; closed: boolean; onClick: () => void;
 }) {
-  const mr = lang === "mr";
-  const comingSoon = state.status === "coming_soon";
-  const { data: next } = useNextFreeSlot("solar", state, !comingSoon);
-  const status = comingSoon
-    ? (mr ? "लवकरच येत आहे" : "Coming Soon")
-    : next
-      ? (mr ? `${next.day === "today" ? "आज" : "उद्या"} ${next.label} पासून स्लॉट` : `${next.day === "today" ? "Aaj" : "Kal"} ${next.label} se slot`)
-      : (mr ? "पुढील स्लॉट पहा" : "Slot dekhein");
-  const off = !comingSoon && !!next;
   return (
-    <button onClick={comingSoon ? undefined : onClick} disabled={comingSoon} aria-label={title}
-      className="relative mt-3 flex min-h-[104px] w-full flex-col justify-end overflow-visible rounded-[18px] bg-card p-3 text-left service-glow transition active:scale-[0.99] disabled:active:scale-100">
-      {img && <FadeImg src={img} className="pointer-events-none absolute bottom-0 right-2 h-[125%] w-auto max-w-[45%] object-contain object-bottom" />}
-      <span className="absolute left-3 top-2.5 rounded-full bg-warning px-2 py-0.5 text-[10px] font-extrabold leading-none text-foreground">NEW</span>
-      <div className="relative mt-5 w-[58%] min-w-0">
-        <span className="block text-[18px] font-extrabold leading-tight text-foreground">{title}{"\u00A0"}<span className="font-bold">›</span></span>
-        {Number.isFinite(price) && (
-          <span className="mt-1 block text-xs font-bold text-foreground">
-            {original != null && original > price && <span className="mr-1 font-semibold text-muted-foreground line-through">₹{original}</span>}
-            ₹{price} + GST {mr ? "पासून" : "se shuru"}
-          </span>
-        )}
-        <span className={`mt-1 flex items-center gap-1 text-[11px] font-semibold leading-none ${off ? "text-primary" : "text-muted-foreground"}`}>
-          {off && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />}
-          <span className="truncate">{status}</span>
+    <Button variant="ghost" onClick={onClick} aria-label={title}
+      className="service-glow relative mt-3 flex h-auto min-h-[96px] w-full flex-col items-start justify-end gap-0 overflow-visible whitespace-normal rounded-[18px] bg-card p-2.5 text-left transition hover:bg-card active:scale-[0.98]">
+      {img && <FadeImg src={img} className="pointer-events-none absolute bottom-0 right-0 h-[135%] w-auto max-w-[46%] object-contain object-bottom" />}
+      <div className="relative w-[50%] min-w-0">
+        <span className="break-words text-[18px] font-extrabold leading-[1.12] text-foreground">{title}{"\u00A0"}<span className="whitespace-nowrap text-[18px] font-bold text-foreground">›</span></span>
+        <span className={`mt-1 flex items-center gap-1 whitespace-nowrap text-[11px] font-semibold leading-none ${closed ? "text-muted-foreground" : "text-primary"}`}>
+          {!closed && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />}
+          <span>{status}</span>
         </span>
       </div>
-    </button>
+    </Button>
   );
 }
 
