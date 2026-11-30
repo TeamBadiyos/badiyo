@@ -114,7 +114,7 @@ export async function createSolarOrder(
     headers: { Authorization: `Basic ${auth}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       amount, currency, receipt: input.receipt,
-      notes: { purpose: "booking", service: "solar", solar_system_kw: String(input.solar_system_kw), gst_percent: String(gstPercent), base_price: String(price),
+      notes: { purpose: "booking", service: "solar", solar_system_kw: String(input.solar_system_kw), price_option_id: optionId, item_id: optionId, gst_percent: String(gstPercent), base_price: String(price),
         ...(discountPaise > 0 && couponCode ? { coupon_code: couponCode, discount: String(discountPaise / 100) } : {}),
         ...(coins > 0 ? { coins_redeemed: String(coins) } : {}) },
     }),
@@ -124,9 +124,14 @@ export async function createSolarOrder(
 
   const { error: intentErr } = await admin.from("payment_intents").insert({
     user_id: userId, razorpay_order_id: order.id, amount: order.amount, currency: order.currency,
-    payload: { ...bookingDraft, item_id: optionId },
+    payload: { ...bookingDraft, item_id: optionId, base_price: price, gst_percent: gstPercent },
   });
-  if (intentErr) console.error("solar payment intent failed", intentErr);
+  // Never open Checkout without the durable recovery payload, even though
+  // Razorpay created an unpaid order. The customer can safely retry.
+  if (intentErr) {
+    console.error("solar payment intent failed", intentErr);
+    return { ok: false, error: "FAILED" };
+  }
   if (discountPaise > 0 && couponCode) {
     await admin.rpc("system_coupon_reserve", { _user_id: userId, _code: couponCode, _order_id: order.id, _base_amount: price, _duration_minutes: minutes, _category_id: categoryId });
   }

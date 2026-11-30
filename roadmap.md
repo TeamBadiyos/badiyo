@@ -1,5 +1,11 @@
 # Roadmap
 
+## Solar payment recovery
+- [x] Save kW and server-selected option in pending order and Razorpay notes before checkout
+- [x] Recover Solar kW/option/city from saved payload; preserve non-Solar recovery
+- [x] Keep Command Center image priority with current image fallback
+- [ ] Run server-order and rollback-only live recovery regressions
+
 ## Solar card simplification
 - [x] Remove badge/prices and use Solar hours; prefer its Command Center image with supplied transparent expert fallback
 - [x] Hide Coming Soon Solar without changing Maid, Wash, or booking flow
