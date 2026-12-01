@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { guestLuckyDrawLeaderboard, guestLuckyDrawStatus } from "@/lib/luckyDrawGuest.functions";
 import { buildPlayStoreInviteUrl } from "@/lib/referrals";
+import { publishedWinnerLists, type LdWinner } from "@/lib/luckyDrawWinners";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Any = Record<string, any>;
@@ -31,7 +32,7 @@ export type LdStatus = {
   topRanks: number;
   prizes: LdPrize[];
   winnersPublished: boolean;
-  winners: { name: string; prize: string | null; rank: number | null; ticketNo: string | null }[];
+  winners: LdWinner[];
   my: {
     entryNo: string;
     entries: number;
@@ -85,7 +86,7 @@ export async function fetchLuckyDrawStatus(): Promise<LdStatus | null> {
   const prizesRaw: Any[] = d!.prizes ?? c.prizes ?? [];
   const myRaw: Any | null = d!.my ?? c.my ?? null;
   const winnersRaw: Any[] = d!.winners ?? c.winners ?? [];
-  const published = Boolean(d!.winners_published ?? c.winners_published ?? winnersRaw.length > 0);
+  const published = Boolean(d?.winners_published ?? c.winners_published ?? false);
   const myWin: Any | null = myRaw?.winner ?? myRaw?.won_prize ?? null;
   return {
     id: String(c.id),
@@ -101,14 +102,7 @@ export async function fetchLuckyDrawStatus(): Promise<LdStatus | null> {
     topRanks: num(c.leaderboard_top_ranks) ?? 0,
     prizes: prizesRaw.map(normPrize).sort((a, b) => a.sort - b.sort),
     winnersPublished: published,
-    winners: published
-      ? winnersRaw.map((w) => ({
-          name: maskName(w.display_name ?? w.name),
-          prize: str(w.prize_name) ?? str(w.prize),
-          rank: num(w.rank),
-          ticketNo: str(w.ticket_no),
-        }))
-      : [],
+    winners: publishedWinnerLists(winnersRaw, published).winners,
     my: myRaw && (myRaw.entry_no || myRaw.enrolled)
       ? {
           entryNo: String(myRaw.entry_no ?? ""),

@@ -1,5 +1,9 @@
 # Roadmap
 
+## Published contest winner lists
+- [x] Separate published Lucky Draw and leaderboard winners and keep phones masked
+- [x] Six regression tests pass; isolated live published-data preview shows 100 draw and 10 leaderboard cards on desktop/mobile, without overflow or runtime errors; coupons, enrolment and ranks unchanged
+
 ## Solar image sizing and pre-bill prices
 - [x] Keep Solar image transparent, bottom-right and clear of the cards above
 - [x] Remove pre-bill + GST labels without changing bill calculations

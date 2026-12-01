@@ -1,16 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { publishedWinnerLists } from "@/lib/luckyDrawWinners";
 
 // Guest (signed-out) read of the public contest info only: campaign, prizes,
 // enrolled count (if shown) and published winners with masked names.
 // The customer RPCs are not executable without a user session, so this
 // builds the same public shape server-side. No personal data is returned.
-function maskName(full: string | null | undefined): string {
-  const parts = String(full ?? "").trim().split(/\s+/).filter(Boolean);
-  if (!parts.length) return "Badiyos user";
-  return parts.length > 1 ? `${parts[0]} ${parts[1][0]}.` : parts[0];
-}
-
 export const guestLuckyDrawStatus = createServerFn({ method: "GET" }).handler(async () => {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const db = supabaseAdmin as any;
@@ -34,26 +29,7 @@ export const guestLuckyDrawStatus = createServerFn({ method: "GET" }).handler(as
       .order("sort_no")
       .order("rank_from"),
   ]);
-  let winners: unknown = null;
-  if (c.winners_published) {
-    const { data: w } = await db
-      .from("lucky_draw_winners")
-      .select("prize_type, rank, ticket_no, prize_id, user_id")
-      .eq("campaign_id", c.id);
-    const ids = Array.from(new Set((w ?? []).map((x: any) => x.user_id).filter(Boolean)));
-    const { data: users } = ids.length
-      ? await db.from("users").select("id, full_name").in("id", ids)
-      : { data: [] };
-    const nameOf = new Map((users ?? []).map((u: any) => [u.id, u.full_name]));
-    const prizeOf = new Map((prizes ?? []).map((p: any) => [p.id, p.name]));
-    winners = (w ?? []).map((x: any) => ({
-      type: x.prize_type,
-      rank: x.rank,
-      prize: prizeOf.get(x.prize_id) ?? null,
-      ticket_no: x.ticket_no,
-      name: maskName(nameOf.get(x.user_id) as string | undefined),
-    }));
-  }
+  const winners = publishedWinnerLists(c.published_winners, c.winners_published === true).winners;
   return JSON.stringify({
     id: c.id,
     title: c.title,

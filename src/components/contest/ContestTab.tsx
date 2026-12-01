@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trophy, Gift, Users, PartyPopper } from "lucide-react";
 import { toast } from "sonner";
+import { publishedWinnerLists, type LdWinner } from "@/lib/luckyDrawWinners";
 import {
   LD_STATUS_KEY,
   enrolLuckyDraw,
@@ -76,6 +77,28 @@ function TopCard({ s }: { s: LdStatus }) {
         )}
       </div>
     </section>
+  );
+}
+
+function WinnerList({ title, winners, ranked = false }: { title: string; winners: LdWinner[]; ranked?: boolean }) {
+  if (!winners.length) return null;
+  return (
+    <>
+      <h3 className="mt-7 text-base font-bold text-foreground">{title}</h3>
+      <div className="mt-3 space-y-2">
+        {winners.map((w, i) => (
+          <div key={`${w.prizeType}-${w.ticketNo ?? w.rank}-${i}`} className="flex items-center gap-3 rounded-[14px] border border-border bg-card p-3">
+            {ranked && w.rank !== null ? <span className="w-8 shrink-0 text-center text-sm font-extrabold text-primary">#{w.rank}</span> : <Trophy className="h-4 w-4 shrink-0 text-primary" />}
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold text-foreground">{w.name}</p>
+              {w.phone && <p className="text-xs text-muted-foreground">{w.phone}</p>}
+              {!ranked && w.ticketNo && <p className="text-xs text-muted-foreground">Ticket {w.ticketNo}</p>}
+            </div>
+            {w.prize && <span className="max-w-[45%] break-words text-xs text-muted-foreground">{w.prize}</span>}
+          </div>
+        ))}
+      </div>
+    </>
   );
 }
 
@@ -156,6 +179,7 @@ export function ContestTab() {
 
   const draw = s.prizes.filter((p) => p.type !== "leaderboard");
   const lb = s.prizes.filter((p) => p.type === "leaderboard");
+  const winners = publishedWinnerLists(s.winners, s.winnersPublished);
 
   return (
     <div>
@@ -188,23 +212,7 @@ export function ContestTab() {
         </>
       )}
 
-      {s.winnersPublished && s.winners.length > 0 && (
-        <>
-          <h3 className="mt-7 text-base font-bold text-foreground">Winners</h3>
-          <div className="mt-3 space-y-2">
-            {s.winners.map((w, i) => (
-              <div key={i} className="flex items-center gap-3 rounded-[14px] border border-border bg-card p-3">
-                <Trophy className="h-4 w-4 text-primary" />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-foreground">{w.name}</p>
-                  {w.ticketNo && <p className="text-xs text-muted-foreground">Ticket {w.ticketNo}</p>}
-                </div>
-                {w.prize && <span className="text-xs text-muted-foreground">{w.prize}</span>}
-              </div>
-            ))}
-          </div>
-        </>
-      )}
+      <WinnerList title="Winners" winners={winners.draw} />
 
       {/* OFFER 1 — LUCKY DRAW */}
       <section className="mt-7 rounded-[18px] border-2 border-primary/30 bg-primary/5 p-4">
@@ -254,7 +262,7 @@ export function ContestTab() {
       </section>
 
       {/* OFFER 2 — LEADERBOARD */}
-      {(s.leaderboardRewards && lb.length > 0) || s.showLeaderboard ? (
+      {(s.leaderboardRewards && lb.length > 0) || s.showLeaderboard || winners.leaderboard.length > 0 ? (
         <section className="mt-6 rounded-[18px] border-2 border-border bg-card p-4">
           <span className="inline-block rounded-full bg-foreground px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-background">Offer 2</span>
           <h3 className="mt-2 flex items-center gap-2 text-lg font-extrabold text-foreground"><Trophy className="h-5 w-5 text-primary" /> Referral Leaderboard</h3>
@@ -307,6 +315,7 @@ export function ContestTab() {
           </ul>
 
           {s.showLeaderboard && <Leaderboard s={s} />}
+          <WinnerList title="Won" winners={winners.leaderboard} ranked />
         </section>
       ) : null}
     </div>
