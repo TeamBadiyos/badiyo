@@ -314,8 +314,8 @@ export function ContestTab() {
             <li>Contest khatam hone par final leaderboard lock ho jayega.</li>
           </ul>
 
-          {s.showLeaderboard && <Leaderboard s={s} />}
           <WinnerList title="Won" winners={winners.leaderboard} ranked />
+          {s.showLeaderboard && <Leaderboard s={s} />}
         </section>
       ) : null}
     </div>
