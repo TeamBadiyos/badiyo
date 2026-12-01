@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Check, Loader2, Tag, X } from "lucide-react";
 import { useLanguage } from "@/i18n";
 import { useBackHandler } from "@/lib/backHandler";
+import { isLuckyHourCode, luckyRefusal } from "@/lib/luckyCoupons";
 import { fetchCheckoutCoupons, previewCoupon, type AppliedCoupon, type CheckoutCoupon } from "@/lib/coupons";
 
 const T = {
@@ -15,7 +16,9 @@ const T = {
       already_used: "Already used", expired: "Expired", exhausted: "Fully claimed", no_discount: "No saving on this order",
       invalid_code: "That code isn't valid", too_many_attempts: "Too many wrong codes. Try again in 10 minutes.", other: "Can't be used right now",
       first: "Only on your first order", existing: "Only after your first completed order",
+      min_duration: "Minimum 2 hour booking required",
     },
+    prize: "Free 1 Hour Booking 🎉",
   },
   mr: {
     title: "कूपन लावा", ph: "कूपन कोड टाका", apply: "लावा", applied: "लावले", available: "उपलब्ध कूपन",
@@ -25,7 +28,9 @@ const T = {
       already_used: "आधीच वापरले", expired: "मुदत संपली", exhausted: "सर्व वापरले गेले", no_discount: "या ऑर्डरवर बचत नाही",
       invalid_code: "हा कोड चुकीचा आहे", too_many_attempts: "खूप चुकीचे कोड. 10 मिनिटांनी पुन्हा प्रयत्न करा.", other: "सध्या वापरता येत नाही",
       first: "फक्त पहिल्या ऑर्डरवर", existing: "पहिली ऑर्डर पूर्ण झाल्यावरच",
+      min_duration: "किमान 2 तासांचे बुकिंग आवश्यक",
     },
+    prize: "1 तास मोफत बुकिंग 🎉",
   },
 };
 const rs = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
@@ -58,7 +63,8 @@ export function CouponSheet({
     staleTime: 30_000,
   });
 
-  const reasonText = (reason: string | null | undefined, min?: number | null) => {
+  const reasonText = (reason: string | null | undefined, min?: number | null, code?: string | null) => {
+    if (isLuckyHourCode(code) && luckyRefusal(reason, durationMinutes)) return s.r.min_duration;
     if (reason === "min_order") return s.r.min_order.replace("{n}", rs(Math.max(0, Math.ceil(Number(min ?? 0) - baseAmount))));
     return (reason && (s.r as Record<string, string>)[reason]) || s.r.other;
   };
@@ -71,7 +77,7 @@ export function CouponSheet({
     const res = await previewCoupon(v, baseAmount, durationMinutes, categoryId);
     setBusy(null);
     if (res.ok) onApplied(res.coupon);
-    else setErr(reasonText(res.reason, res.min_order_amount));
+    else setErr(reasonText(res.reason, res.min_order_amount, v));
   }
 
   const ok = data.filter((c) => c.ok);
@@ -110,7 +116,7 @@ export function CouponSheet({
             {ok.length > 0 && <p className="mt-5 text-xs font-bold uppercase tracking-wide text-muted-foreground">{s.available}</p>}
             {ok.map((c) => <Card key={c.code} c={c} s={s} applied={appliedCode === c.code} busy={busy === c.code} onApply={() => void apply(c.code)} />)}
             {bad.length > 0 && <p className="mt-5 text-xs font-bold uppercase tracking-wide text-muted-foreground">{s.unavailable}</p>}
-            {bad.map((c) => <Card key={c.code} c={c} s={s} reason={reasonText(c.reason, c.min_order_amount)} />)}
+            {bad.map((c) => <Card key={c.code} c={c} s={s} reason={reasonText(c.reason, c.min_order_amount, c.code)} />)}
           </>
         )}
       </div>
@@ -121,12 +127,13 @@ export function CouponSheet({
 function Card({ c, s, applied, busy, reason, onApply }: {
   c: CheckoutCoupon; s: (typeof T)["en"]; applied?: boolean; busy?: boolean; reason?: string; onApply?: () => void;
 }) {
-  const desc = c.description?.trim() || c.title?.trim();
+  const lucky = isLuckyHourCode(c.code);
+  const desc = lucky ? s.prize : c.description?.trim() || c.title?.trim();
   return (
     <div className={`mt-2 rounded-[14px] border border-border bg-card p-3.5 ${reason ? "opacity-60" : ""}`}>
       <div className="flex items-center gap-2">
         <span className="flex items-center gap-1 rounded-[8px] border border-dashed border-primary px-2 py-0.5 text-xs font-extrabold text-primary">
-          <Tag className="h-3 w-3" />{c.code}
+          <Tag className="h-3 w-3" />{lucky ? s.prize.replace(" 🎉", "") : c.code}
         </span>
         <span className="flex-1" />
         {applied ? (

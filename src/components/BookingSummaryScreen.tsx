@@ -13,6 +13,7 @@ import { billBreakdown } from "@/lib/gst";
 import { useBookingGstPercent, useServiceContent, useSolarQuote } from "@/lib/serviceSettings";
 import type { AppliedCoupon } from "@/lib/coupons";
 import { fetchMyCoinBalance } from "@/lib/coins";
+import { isLuckyHourCode } from "@/lib/luckyCoupons";
 
 export type SelectedAddress = {
   id: string;
@@ -31,7 +32,7 @@ const TXT = {
     save: "You save ₹{n} on this booking", applyCoupon: "Apply coupon", remove: "Remove",
     wallet: "Use badiyos Wallet", noteLabel: "Note for expert (optional)", notePh: "E.g. ring the bell twice, pet at home…",
     bill: "Bill details", price: "Service price", gst: "GST ({p}%)", round: "Round off", coupon: "Coupon",
-    walletLine: "badiyos Wallet", total: "Total", policy: "Cancellation policy", pay: "Pay ₹{n}", payWallet: "Pay with wallet",
+    walletLine: "badiyos Wallet", freeHour: "Free 1 Hour", total: "Total", policy: "Cancellation policy", pay: "Pay ₹{n}", payWallet: "Pay with wallet",
     address: "Service address",
     maidNoteTitle: "Please Keep Ready Before the Cleaning",
     maidNote: "Please keep a broom, mop, bucket and cleaning liquid ready, and ensure water supply at home. Our expert will clean using your household supplies.",
@@ -47,7 +48,7 @@ const TXT = {
     save: "या बुकिंगवर तुमची ₹{n} बचत", applyCoupon: "कूपन लावा", remove: "काढा",
     wallet: "badiyos वॉलेट वापरा", noteLabel: "एक्सपर्टसाठी सूचना (ऐच्छिक)", notePh: "उदा. बेल दोनदा वाजवा, घरी पाळीव प्राणी आहे…",
     bill: "बिल तपशील", price: "सेवा किंमत", gst: "GST ({p}%)", round: "राउंड ऑफ", coupon: "कूपन",
-    walletLine: "badiyos वॉलेट", total: "एकूण", policy: "रद्द करण्याचे धोरण", pay: "₹{n} भरा", payWallet: "वॉलेटने भरा",
+    walletLine: "badiyos वॉलेट", freeHour: "1 तास मोफत", total: "एकूण", policy: "रद्द करण्याचे धोरण", pay: "₹{n} भरा", payWallet: "वॉलेटने भरा",
     address: "सेवेचा पत्ता",
     maidNoteTitle: "स्वच्छतेपूर्वी हे तयार ठेवा",
     maidNote: "कृपया झाडू, पोछा, बादली व क्लीनिंग लिक्विड तयार ठेवा आणि घरी पाण्याची सोय असावी. आमचा एक्सपर्ट तुमच्या घरातील साहित्य वापरून स्वच्छता करेल.",
@@ -215,7 +216,7 @@ export function BookingSummaryScreen({
           {coupon ? (
             <div className="flex items-center gap-3 px-4 py-3.5">
               <Tag className="h-5 w-5 shrink-0 text-primary" />
-              <p className="min-w-0 flex-1 truncate text-sm font-extrabold text-foreground">{coupon.code} · −₹{rs(coupon.discount)}</p>
+              <p className="min-w-0 flex-1 truncate text-sm font-extrabold text-foreground">{isLuckyHourCode(coupon.code) ? `${s.freeHour} − ₹${rs(coupon.discount)}` : `${coupon.code} · −₹${rs(coupon.discount)}`}</p>
               <button type="button" onClick={() => onCouponChange(null)} className="flex items-center gap-1 text-sm font-extrabold text-destructive">
                 <X className="h-4 w-4" />{s.remove}
               </button>
@@ -244,7 +245,7 @@ export function BookingSummaryScreen({
         <section className="mt-3 rounded-[16px] bg-card p-4 shadow-soft">
           <p className="text-sm font-extrabold text-foreground">{s.bill}</p>
           {row(s.price, `₹${rs(price)}`)}
-          {bill.discount > 0 && row(s.coupon, `−₹${rs(Math.round(bill.discount))}`, true)}
+          {bill.discount > 0 && row(isLuckyHourCode(coupon?.code) ? s.freeHour : s.coupon, `−₹${rs(Math.round(bill.discount))}`, true)}
           {travelFee > 0 && (
             <div className="mt-2 flex items-center justify-between text-sm">
               <button type="button" onClick={() => setFeeInfoOpen(true)} className="flex items-center gap-1 text-muted-foreground">

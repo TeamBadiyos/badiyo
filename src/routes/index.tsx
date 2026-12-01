@@ -79,6 +79,7 @@ const BookingDetailsScreen = lazyNamed(
 );
 const ProfileScreen = lazyNamed(() => import("@/components/ProfileScreen"), "ProfileScreen");
 const WalletScreen = lazyNamed(() => import("@/components/WalletScreen"), "WalletScreen");
+const CouponsScreen = lazyNamed(() => import("@/components/CouponsScreen"), "CouponsScreen");
 const RewardsScreen = lazyNamed(() => import("@/components/RewardsScreen"), "RewardsScreen");
 const EditProfileScreen = lazyNamed(
   () => import("@/components/profile/EditProfileScreen"),
@@ -255,6 +256,7 @@ type Phase =
   | "profile"
   | "wallet"
   | "rewards"
+  | "coupons"
   | "edit-profile"
   | "notifications"
   | "settings"
@@ -581,6 +583,8 @@ function Index() {
       contest: "rewards",
       referrals: "referrals",
       wallet: "wallet",
+      coupons: "coupons",
+      "/coupons": "coupons",
       profile: "profile",
       help: "help",
       support: "help",
@@ -1324,6 +1328,7 @@ function Index() {
             onOpenTickets={() => setPhase("support-tickets")}
             onOpenSuggestions={() => setPhase("suggestions")}
             onOpenAddresses={() => setPhase("manage-addresses")}
+            onOpenCoupons={() => setPhase("coupons")}
             onLogout={() => {
               historyRef.current = [];
               phaseRef.current = "login";
@@ -1434,6 +1439,11 @@ function Index() {
       {phase === "wallet" && (
         <div className="animate-fade-slide-in">
           <WalletScreen onBack={() => setPhase("profile")} />
+        </div>
+      )}
+      {phase === "coupons" && (
+        <div className="animate-fade-slide-in">
+          <CouponsScreen onBack={() => setPhase("profile")} />
         </div>
       )}
       {phase === "rewards" && (

@@ -16,6 +16,7 @@ import {
   MessageCircle,
   MapPin,
   Lightbulb,
+  Tag,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -42,6 +43,7 @@ export function ProfileScreen({
   onOpenSuggestions,
   onOpenReferrals,
   onOpenAddresses,
+  onOpenCoupons,
   onLogout,
 }: {
   onBack: () => void;
@@ -56,6 +58,7 @@ export function ProfileScreen({
   onOpenSuggestions: () => void;
   onOpenReferrals: () => void;
   onOpenAddresses: () => void;
+  onOpenCoupons?: () => void;
   onLogout: () => void;
 }) {
 
@@ -100,6 +103,7 @@ export function ProfileScreen({
         { key: "bookings", label: "My Bookings", desc: "View past and upcoming services", icon: CalendarCheck, onClick: onOpenBookings },
         ...(onOpenOrders ? [{ key: "orders", label: t("profile.orders"), desc: t("profile.ordersDesc"), icon: Package, onClick: onOpenOrders }] : []),
         { key: "wallet", label: "Wallet", desc: "badiyos Wallet balance & transactions", icon: WalletIcon, onClick: onOpenWallet },
+        ...(onOpenCoupons ? [{ key: "coupons", label: lang === "mr" ? "कूपन्स" : "Coupons", desc: lang === "mr" ? "तुमची कूपन्स आणि बक्षिसे" : "Your coupons and prizes", icon: Tag, onClick: onOpenCoupons }] : []),
         { key: "referrals", label: "Refer & Earn", desc: "Invite friends and earn rewards", icon: Gift, onClick: onOpenReferrals },
         { key: "partner", label: t("profile.partner"), desc: t("profile.partnerDesc"), icon: Store, onClick: () => { window.location.href = sellWhatsAppHref(); } },
       ],
