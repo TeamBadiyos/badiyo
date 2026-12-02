@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trophy, Gift, Users, PartyPopper } from "lucide-react";
 import { toast } from "sonner";
 import { publishedWinnerLists, type LdWinner } from "@/lib/luckyDrawWinners";
+import { LEADERBOARD_MAX_RANK, visibleLeaderboard } from "@/lib/leaderboardVisibility";
 import {
   LD_STATUS_KEY,
   enrolLuckyDraw,
@@ -112,15 +113,14 @@ function Leaderboard({ s }: { s: LdStatus }) {
   const sentinel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = sentinel.current;
-    if (!el || !data?.hasMore) return;
+    if (!el || !data?.hasMore || limit >= LEADERBOARD_MAX_RANK) return;
     const io = new IntersectionObserver((e) => {
-      if (e[0].isIntersecting && !isFetching) setLimit((l) => l + 20);
+      if (e[0]?.isIntersecting && !isFetching) setLimit((l) => Math.min(l + 20, LEADERBOARD_MAX_RANK));
     });
     io.observe(el);
     return () => io.disconnect();
-  }, [data?.hasMore, isFetching]);
-  const rows = data?.rows ?? [];
-  const me = data?.me;
+  }, [data?.hasMore, isFetching, limit]);
+  const { rows, me } = visibleLeaderboard(data?.rows ?? [], data?.me);
   return (
     <>
       <h3 className="mt-7 text-base font-bold text-foreground">Leaderboard</h3>
