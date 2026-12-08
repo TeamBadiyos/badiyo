@@ -27,6 +27,8 @@ import { ContestHomeBanner } from "./contest/ContestHomeBanner";
 import { supabase } from "@/integrations/supabase/client";
 import { useResolveAddressCity } from "@/lib/customerCity";
 import { readHomeTab, type HomeTab } from "@/lib/homeTab";
+import { useAppVisibility } from "@/lib/appVisibility";
+import { safeTab } from "@/lib/appVisibilityRules";
 import { fetchMyCoinBalance } from "@/lib/coins";
 import { BellRing, Wallet as WalletIcon } from "lucide-react";
 import { useAvatarUrl } from "@/lib/useAvatarUrl";
@@ -365,7 +367,10 @@ export function HomeScreen({
   };
   const [activeAddress, setActiveAddress] = useState<SavedAddress | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [tab, setTab] = useState<HomeTab>("clean");
+  const [rawTab, setTab] = useState<HomeTab>("clean");
+  const { tabs: liveTabs, showContest } = useAppVisibility();
+  // A tab whose service is Hidden in Command Center falls back to Clean (Home).
+  const tab = safeTab(rawTab, liveTabs);
   const [cleanKey, setCleanKey] = useState(0);
   useEffect(() => setTab(readHomeTab()), []);
   const { data: coinBalance } = useQuery({
@@ -579,7 +584,7 @@ export function HomeScreen({
 
 
 
-        {tab !== "clean" && tab !== "parcel" && <ContestHomeBanner onOpen={onOpenContest} />}
+        {showContest && tab !== "clean" && tab !== "parcel" && <ContestHomeBanner onOpen={onOpenContest} />}
         {tab !== "clean" && tab !== "parcel" && onOpenDeal && <div className="px-4"><Suspense fallback={null}><DealsHomeBanner onOpen={onOpenDeal} /></Suspense></div>}
 
         {tab === "clean" && cleanSegment ? (

@@ -8,6 +8,7 @@ import { matchesAllWords, searchWords, useNearbyCatalog, ProductGridOverlay } fr
 import { ProductCard } from "./store/ProductCard";
 import { useIsInternalTester } from "@/lib/store";
 import { useServiceState } from "@/lib/serviceHours";
+import { useAppVisibility } from "@/lib/appVisibility";
 import { useState } from "react";
 import { fetchAvailability, isUnavailable, unavailableReason } from "@/lib/availability";
 
@@ -60,12 +61,18 @@ export function SearchResultsScreen({
   });
 
   const words = searchWords(query);
-  const results = services.filter((s) =>
+  const { isVisible } = useAppVisibility();
+  // Hidden sub-services (Car Wash, Solar) never appear in search.
+  const hiddenSub = (s: typeof services[number]) => {
+    const n = `${s.service_name ?? ""} ${s.duration_label ?? ""}`;
+    return (/auto|wash|car|bike/i.test(n) && !isVisible("wash")) || (/solar/i.test(n) && !isVisible("solar"));
+  };
+  const results = services.filter((s) => !hiddenSub(s) &&
     matchesAllWords(`${s.service_name ?? ""} ${s.duration_label ?? ""} ${s.subtitle ?? ""} ${s.description ?? ""}`, words),
   );
   const { data: storeState } = useServiceState("store");
   const { data: isTester = false } = useIsInternalTester();
-  const storeUnlocked = storeState?.status === "live" || isTester;
+  const storeUnlocked = isVisible("store") && (storeState?.status === "live" || isTester);
   const { items: catalog, loading: catLoading } = useNearbyCatalog(null);
   const productHits = !storeUnlocked || words.length === 0 ? [] : catalog.filter((i) =>
     matchesAllWords(

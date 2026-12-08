@@ -3,13 +3,15 @@ import { SpinPrizesSection } from "@/components/spin/SpinPrizes";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePullToRefresh, PullToRefreshIndicator } from "@/lib/usePullToRefresh";
-import { Coins, Gift, Sparkles } from "lucide-react";
+import { ArrowLeft, Coins, Gift, Sparkles } from "lucide-react";
 import { fetchCustomerRewards, formatRewardValue } from "@/lib/rewards";
 import { ContestTab } from "./contest/ContestTab";
 import { DealsTab, useDeals } from "./deals/DealsTab";
 import { BottomNav } from "./BottomNav";
 import { useLanguage } from "@/i18n";
 import { fetchCourierEnabled } from "./courier/courierData";
+import { useAppVisibility } from "@/lib/appVisibility";
+import { showBottomNav } from "@/lib/appVisibilityRules";
 
 function formatDate(iso: string): string {
   try {
@@ -47,7 +49,11 @@ export function RewardsScreen({
     queryFn: () => fetchCourierEnabled(),
     staleTime: 5 * 60_000,
   });
-  const [tab, setTab] = useState<"rewards" | "contest" | "deals">(initialTab);
+  const [chosenTab, setTab] = useState<"rewards" | "contest" | "deals">(initialTab);
+  // "Show Contest in Rewards" OFF → only the referral rewards section.
+  const { showContest, tabs: liveTabs } = useAppVisibility();
+  const hasNav = showBottomNav(liveTabs);
+  const tab = showContest ? chosenTab : "rewards";
   useEffect(() => {
     setTab(initialTab);
   }, [initialTab]);
@@ -78,10 +84,17 @@ export function RewardsScreen({
     <main className="min-h-screen w-full bg-background pb-nav momentum-scroll">
       <PullToRefreshIndicator pull={pull} refreshing={refreshing} />
       <div className="mx-auto w-full max-w-md px-5 pt-6">
-        <h1 className="text-lg font-bold text-foreground">{tr("Rewards", "रिवॉर्ड्स")}</h1>
+        <div className="flex items-center gap-2">
+          {!hasNav && (
+            <button type="button" onClick={onOpenHome} aria-label={tr("Back", "मागे")} className="-ml-2 rounded-full p-2 text-foreground">
+              <ArrowLeft className="h-5 w-5" />
+            </button>
+          )}
+          <h1 className="text-lg font-bold text-foreground">{tr("Rewards", "रिवॉर्ड्स")}</h1>
+        </div>
 
-        {/* Tabs */}
-        <div className="mt-4 flex rounded-[14px] border border-border bg-card p-1">
+        {/* Tabs (hidden when the contest is switched off in Command Center) */}
+        {showContest && <div className="mt-4 flex rounded-[14px] border border-border bg-card p-1">
           {(["rewards", "contest", "deals"] as const).map((k) => (
             <button
               key={k}
@@ -95,7 +108,7 @@ export function RewardsScreen({
               {k === "deals" && dealsLive && <span className="absolute right-3 top-1.5 h-2 w-2 rounded-full bg-destructive" />}
             </button>
           ))}
-        </div>
+        </div>}
 
         {tab === "contest" && <ContestTab />}
         {tab === "deals" && <><SpinDealsCard /><SpinPrizesSection /><DealsTab focusId={focusDealId} /></>}

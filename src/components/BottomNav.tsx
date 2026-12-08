@@ -2,6 +2,8 @@ import { Gift, Package, ShoppingBasket, Sparkles, UtensilsCrossed, type LucideIc
 import { useT } from "@/i18n";
 import { hapticSelection } from "@/lib/haptics";
 import { writeHomeTab, type HomeTab, type NavTab } from "@/lib/homeTab";
+import { useAppVisibility } from "@/lib/appVisibility";
+import { showBottomNav } from "@/lib/appVisibilityRules";
 
 type LabelKey = "nav.clean" | "nav.store" | "nav.food" | "nav.parcelTab" | "nav.rewards";
 
@@ -26,6 +28,10 @@ export function BottomNav({
   onParcel?: () => void;
 }) {
   const t = useT();
+  const { tabs } = useAppVisibility();
+  // Command Center: only Live services get a tab; one Live service → no bar (Rewards lives in Profile).
+  if (!showBottomNav(tabs)) return null;
+  const shown = TABS.filter((x) => x.key === "rewards" || tabs.includes(x.key as HomeTab));
   const select = (key: NavTab) => {
     void hapticSelection();
     if (key === "rewards") return onRewards();
@@ -39,7 +45,7 @@ export function BottomNav({
       style={{ paddingBottom: "var(--app-safe-bottom, 0px)" }}
     >
       <div className="mx-auto flex h-16 w-full max-w-md">
-        {TABS.map(({ key, labelKey, Icon }) => {
+        {shown.map(({ key, labelKey, Icon }) => {
           const on = activeKey === key;
           return (
             <button

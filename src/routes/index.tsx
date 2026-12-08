@@ -174,6 +174,8 @@ import { checkForUpdate, isSoftUpdateSnoozed, PLAY_STORE_WEB_URL } from "@/lib/v
 import { supabase } from "@/integrations/supabase/client";
 import { setCleanDraft } from "@/lib/cleanBookingDraft";
 import { writeHomeTab } from "@/lib/homeTab";
+import { useAppVisibility } from "@/lib/appVisibility";
+import { showBottomNav } from "@/lib/appVisibilityRules";
 import { LocationPickerSheet } from "@/components/LocationPickerSheet";
 
 /** A saved address with a map pin inside a served area, or null. */
@@ -361,6 +363,9 @@ function Index() {
   const [expertNote, setExpertNote] = useState("");
 
   const [rewardsTab, setRewardsTab] = useState<"rewards" | "contest" | "deals">("contest");
+  const { tabs: liveTabs, isVisible: serviceVisible } = useAppVisibility();
+  const serviceVisibleRef = useRef(serviceVisible);
+  serviceVisibleRef.current = serviceVisible;
   const [focusDealId, setFocusDealId] = useState<string | null>(null);
   const [activeBookingId, setActiveBookingId] = useState<string | null>(null);
   const [activeBookingStatus, setActiveBookingStatus] = useState<string | null>(null);
@@ -594,6 +599,8 @@ function Index() {
     setPushNavigator((route, data) => {
       const phase = ROUTE_TO_PHASE[route];
       if (phase) {
+        // Old links to a service Hidden in Command Center go to Home.
+        if (phase === "parcels-for-you" && !serviceVisibleRef.current("courier")) { setPhase("home"); return; }
         if (phase === "parcels-for-you") {
           setContactStopId(null);
           parcelsFromRef.current = "home";
@@ -612,6 +619,7 @@ function Index() {
           : null) ||
         (route.startsWith("courier/") ? route.slice("courier/".length) : null) ||
         (route.startsWith("/courier/") ? route.slice("/courier/".length) : null);
+      if (courierId && !serviceVisibleRef.current("courier")) { setPhase("home"); return; }
       if (courierId) {
         setCourierOrderId(courierId);
         setCourierTrackFrom("orders");
@@ -1325,6 +1333,7 @@ function Index() {
             onOpenSettings={() => setPhase("settings")}
             onOpenHelp={() => setPhase("help")}
             onOpenReferrals={() => setPhase("referrals")}
+            {...(showBottomNav(liveTabs) ? {} : { onOpenRewards: () => { setRewardsTab("rewards"); setPhase("rewards"); } })}
             onOpenTickets={() => setPhase("support-tickets")}
             onOpenSuggestions={() => setPhase("suggestions")}
             onOpenAddresses={() => setPhase("manage-addresses")}

@@ -19,6 +19,7 @@ import { CardDetailsSheet, ContentCardTile, type DetailItem } from "./parts";
 import { FadeImg } from "./parts";
 import { Button } from "@/components/ui/button";
 import { isSolarCardVisible } from "@/lib/solarCardVisibility";
+import { useAppVisibility } from "@/lib/appVisibility";
 import solarExpertAsset from "@/assets/solar-cleaning-expert.png.asset.json";
 
 const T = {
@@ -58,6 +59,7 @@ export function CleanTab({
   const s = lang === "mr" ? T.mr : T.en;
   const c = lang === "mr" ? CL.mr : CL.en;
   const { data: maidRaw, isPending: maidHoursPending } = useServiceHours("clean");
+  const { isVisible } = useAppVisibility();
   const { data: washRaw } = useServiceHours("wash");
   const maidState = localizeState(maidRaw);
   const washState = localizeState(washRaw);
@@ -218,11 +220,11 @@ export function CleanTab({
         <ActiveBookingHomeCard />
         <div className="grid grid-cols-2 gap-3 pt-[34px]">
           <ServiceCard title={pick(lang, maidContent?.hero?.card_title, maidContent?.hero?.card_title_mr) || s.maid} status={statusLine(maidState)} closed={!maidState || closed} img={maidContent?.hero?.image_url || ""} onClick={() => openBooking(false)} />
-          {washOptions.length > 0 && (
+          {washOptions.length > 0 && isVisible("wash") && (
             <ServiceCard title={pick(lang, washContent?.hero?.card_title, washContent?.hero?.card_title_mr) || s.washCard} status={statusLine(washState)} closed={!washState || !washState.can_order} img={washContent?.hero?.image_url || ""} onClick={() => openBooking(true)} />
           )}
         </div>
-        {solarOptions.length > 0 && solarState && isSolarCardVisible(solarState) && (
+        {solarOptions.length > 0 && isVisible("solar") && solarState && isSolarCardVisible(solarState) && (
           <SolarCard
             title={lang === "mr" ? solarContent?.hero?.card_title_mr || "सोलर सफाई" : "Solar Cleaning"}
             img={solarContent?.hero?.image_url || solarExpertAsset.url}

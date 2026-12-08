@@ -44,6 +44,7 @@ export function ProfileScreen({
   onOpenReferrals,
   onOpenAddresses,
   onOpenCoupons,
+  onOpenRewards,
   onLogout,
 }: {
   onBack: () => void;
@@ -59,6 +60,8 @@ export function ProfileScreen({
   onOpenReferrals: () => void;
   onOpenAddresses: () => void;
   onOpenCoupons?: () => void;
+  /** Shown when the bottom bar is hidden (only one Live service). */
+  onOpenRewards?: () => void;
   onLogout: () => void;
 }) {
 
@@ -104,6 +107,7 @@ export function ProfileScreen({
         ...(onOpenOrders ? [{ key: "orders", label: t("profile.orders"), desc: t("profile.ordersDesc"), icon: Package, onClick: onOpenOrders }] : []),
         { key: "wallet", label: "Wallet", desc: "badiyos Wallet balance & transactions", icon: WalletIcon, onClick: onOpenWallet },
         ...(onOpenCoupons ? [{ key: "coupons", label: lang === "mr" ? "कूपन्स" : "Coupons", desc: lang === "mr" ? "तुमची कूपन्स आणि बक्षिसे" : "Your coupons and prizes", icon: Tag, onClick: onOpenCoupons }] : []),
+        ...(onOpenRewards ? [{ key: "rewards", label: lang === "mr" ? "रिवॉर्ड्स" : "Rewards", desc: lang === "mr" ? "तुमचे कॉइन्स आणि रिवॉर्ड्स" : "Your coins and rewards", icon: Gift, onClick: onOpenRewards }] : []),
         { key: "referrals", label: "Refer & Earn", desc: "Invite friends and earn rewards", icon: Gift, onClick: onOpenReferrals },
         { key: "partner", label: t("profile.partner"), desc: t("profile.partnerDesc"), icon: Store, onClick: () => { window.location.href = sellWhatsAppHref(); } },
       ],
