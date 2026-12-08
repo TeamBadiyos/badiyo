@@ -493,9 +493,9 @@ export function HomeScreen({
   }
 
   return (
-    <main className="min-h-screen w-full bg-background pb-nav momentum-scroll">
+    <main className={`min-h-screen w-full bg-background pb-nav momentum-scroll ${tab === "clean" ? "flex min-h-dvh flex-col" : ""}`}>
       <PullToRefreshIndicator pull={pull} refreshing={refreshing} />
-      <div className="relative mx-auto w-full max-w-md px-5 pt-2">
+      <div className={`relative mx-auto w-full max-w-md px-5 pt-2 ${tab === "clean" ? "flex flex-1 flex-col" : ""}`}>
         {/* Header: address on the left, wallet + profile on the right */}
         <header
           className={`bleed-safe-top z-30 flex items-center justify-between gap-3 px-5 pb-3 ${tab === "clean" || tab === "parcel" ? "absolute inset-x-0 top-0 bg-transparent" : "sticky top-0 -mx-5 bg-background"}`}
@@ -666,7 +666,8 @@ export function HomeScreen({
           </button>
         )}
 
-        <BrandWatermark />
+        {/* Clean tab: footer sits at the bottom of the screen; very small screens scroll instead */}
+        <div className={tab === "clean" ? "mt-auto" : ""}><BrandWatermark className={tab === "clean" ? "!pt-6 !pb-8" : ""} /></div>
       </div>
 
       {tab !== "clean" && tab !== "parcel" && <CartBar aboveNav onOpenCart={() => setCartOpen(true)} />}

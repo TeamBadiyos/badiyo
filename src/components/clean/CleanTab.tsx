@@ -2,7 +2,6 @@ import { ActiveBookingHomeCard } from "@/lib/bookingOtp";
 import { BrandWatermark } from "@/components/BrandWatermark";
 import { localSrc, syncImages } from "@/lib/imageStore";
 import { useEffect, useState } from "react";
-import { ChevronRight, Gift } from "lucide-react";
 import type { ServiceState } from "@/lib/serviceHours";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -43,7 +42,7 @@ function washImage(_label: string): string { return ""; }
 type Detail = { key: CleanServiceKey; items: DetailItem[]; index: number };
 
 export function CleanTab({
-  services, categories, addressLine, onChangeAddress, onCheckout, onOpenReferral, onHeroTone,
+  services, categories, addressLine, onChangeAddress, onCheckout, onHeroTone,
 }: {
   services: SegmentService[];
   categories: ServiceCategory[];
@@ -198,6 +197,11 @@ export function CleanTab({
   const heroImg = bannerKey === "campaign" ? (banner?.image_url || slab.image) : slab.image;
   const tone = slab.tone;
   useEffect(() => { onHeroTone?.(tone); }, [tone, onHeroTone]);
+  // Hero media type comes from the Command Center hero setting; the image stays as poster/fallback.
+  const heroVideo = bannerKey !== "campaign" && maidContent?.hero?.media_type === "video" ? maidContent?.hero?.video_url || null : null;
+  const [videoFailed, setVideoFailed] = useState(false);
+  useEffect(() => { setVideoFailed(false); }, [heroVideo]);
+  const showWash = washOptions.length > 0 && isVisible("wash");
   const statusLine = (st: typeof maidState) => {
     if (!st) return "";
     if (st.can_order) return s.available;
@@ -208,19 +212,27 @@ export function CleanTab({
   return (
     <div>
       <section
-        className="bleed-safe-top relative -mx-5 flex min-h-[calc(42vh-10px)] flex-col items-center justify-center overflow-hidden px-6 pb-14 text-center"
+        className="bleed-safe-top relative -mx-5 flex min-h-[calc(46vh-10px)] flex-col items-center justify-center overflow-hidden px-6 pb-14 text-center"
         style={{ "--bleed-top-extra": "72px", background: heroImg ? `center/cover no-repeat url("${localSrc(heroImg)}"), ${slab.sky}` : slab.sky } as React.CSSProperties}
       >
-        <h1 className={`text-2xl font-extrabold leading-tight ${tone === "light" ? "text-hero-title hero-shadow" : "text-hero-title-dark"}`}>{bTitle}</h1>
-        {bSub && <p className={`mt-1.5 text-sm font-semibold ${tone === "light" ? "text-primary-foreground hero-shadow" : "text-hero-title-dark opacity-80"}`}>{bSub}</p>}
+        {heroVideo && !videoFailed && (
+          <video
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+            src={heroVideo} poster={heroImg ? localSrc(heroImg) : undefined}
+            autoPlay muted loop playsInline controls={false} preload="auto" aria-hidden="true"
+            onError={() => setVideoFailed(true)}
+          />
+        )}
+        <h1 className={`relative text-2xl font-extrabold leading-tight ${tone === "light" ? "text-hero-title hero-shadow" : "text-hero-title-dark"}`}>{bTitle}</h1>
+        {bSub && <p className={`relative mt-1.5 text-sm font-semibold ${tone === "light" ? "text-primary-foreground hero-shadow" : "text-hero-title-dark opacity-80"}`}>{bSub}</p>}
       </section>
 
       <div className="relative -mx-5 -mt-8 rounded-t-[28px] bg-background px-5 pt-3">
         {loading ? <CleanSkeleton /> : (<>
         <ActiveBookingHomeCard />
-        <div className="grid grid-cols-2 gap-3 pt-[34px]">
+        <div className="grid gap-3 pt-[34px]" style={{ gridTemplateColumns: `repeat(${showWash ? 2 : 1}, minmax(0, 1fr))` }}>
           <ServiceCard title={pick(lang, maidContent?.hero?.card_title, maidContent?.hero?.card_title_mr) || s.maid} status={statusLine(maidState)} closed={!maidState || closed} img={maidContent?.hero?.image_url || ""} onClick={() => openBooking(false)} />
-          {washOptions.length > 0 && isVisible("wash") && (
+          {showWash && (
             <ServiceCard title={pick(lang, washContent?.hero?.card_title, washContent?.hero?.card_title_mr) || s.washCard} status={statusLine(washState)} closed={!washState || !washState.can_order} img={washContent?.hero?.image_url || ""} onClick={() => openBooking(true)} />
           )}
         </div>
@@ -236,7 +248,7 @@ export function CleanTab({
 
         {maidCards.length > 0 && (
           <>
-            <h2 className="mt-10 text-lg font-extrabold text-foreground">
+            <h2 className="mt-7 text-lg font-extrabold text-foreground">
               {pick(lang, maidContent?.section_title, maidContent?.section_title_mr) || (lang === "mr" ? "आमचे एक्सपर्ट काय करतात" : "What our experts do")}
             </h2>
             <div className="mt-3 grid grid-cols-3 gap-2.5">
@@ -248,7 +260,7 @@ export function CleanTab({
           </>
         )}
 
-        {washOptions.length > 0 && washCards.length > 0 && (
+        {showWash && washCards.length > 0 && (
           <>
             {/* Keeps wash cards below the first screen on every phone */}
             <div className="flex h-[calc(11vh+8px)] min-h-[56px] items-center justify-center">
@@ -268,14 +280,6 @@ export function CleanTab({
         )}
 
         </>)}
-        <button onClick={onOpenReferral} className="mt-8 flex w-full items-center gap-3 rounded-[18px] bg-card p-4 text-left shadow-soft">
-          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary"><Gift className="h-5 w-5" /></span>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-extrabold text-foreground">{s.refer}</p>
-            <p className="text-xs text-muted-foreground">{s.referSub}</p>
-          </div>
-          <ChevronRight className="h-5 w-5 text-muted-foreground" />
-        </button>
       </div>
 
       {detail && (
