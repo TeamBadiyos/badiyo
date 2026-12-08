@@ -231,7 +231,7 @@ export function CleanTab({
         {loading ? <CleanSkeleton /> : (<>
         <ActiveBookingHomeCard />
         <div className="grid gap-3 pt-[34px]" style={{ gridTemplateColumns: `repeat(${showWash ? 2 : 1}, minmax(0, 1fr))` }}>
-          <ServiceCard title={pick(lang, maidContent?.hero?.card_title, maidContent?.hero?.card_title_mr) || s.maid} status={statusLine(maidState)} closed={!maidState || closed} img={maidContent?.hero?.image_url || ""} onClick={() => openBooking(false)} />
+          <MaidServiceCard title={pick(lang, maidContent?.hero?.card_title, maidContent?.hero?.card_title_mr) || s.maid} status={statusLine(maidState)} closed={!maidState || closed} img={maidContent?.hero?.image_url || ""} onClick={() => openBooking(false)} />
           {showWash && (
             <ServiceCard title={pick(lang, washContent?.hero?.card_title, washContent?.hero?.card_title_mr) || s.washCard} status={statusLine(washState)} closed={!washState || !washState.can_order} img={washContent?.hero?.image_url || ""} onClick={() => openBooking(true)} />
           )}
@@ -350,6 +350,22 @@ function fill(text: string, vars: Record<string, string>): string {
     .replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "")
     .replace(/\s+·\s*$/, "")
     .trim();
+}
+
+function MaidServiceCard({ title, status, closed, img, onClick }: { title: string; status: string; closed: boolean; img: string; onClick: () => void }) {
+  return (
+    <Button variant="ghost" onClick={onClick} className="service-glow relative flex h-[96px] w-full items-center justify-start overflow-visible whitespace-normal rounded-[18px] bg-card p-2.5 text-left transition hover:bg-card active:scale-[0.98]">
+      {img && <FadeImg src={img} className="pointer-events-none absolute bottom-0 right-3 h-[135%] w-auto max-w-[32%] object-contain object-bottom-right" />}
+      <div className="relative w-[64%] min-w-0">
+        <span className="block break-words text-[27px] font-extrabold leading-[1.12] text-foreground">{title}{"\u00A0"}<span className="whitespace-nowrap">›</span></span>
+        <span className="mt-1 block text-[11px] font-normal leading-tight text-muted-foreground">Trained &amp; verified maid, ghar pe</span>
+        <span className={`mt-1 flex items-center gap-1 whitespace-nowrap text-[11px] font-semibold leading-none ${closed ? "text-muted-foreground" : "text-primary"}`}>
+          {!closed && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />}
+          <span>{status}</span>
+        </span>
+      </div>
+    </Button>
+  );
 }
 
 function ServiceCard({ title, status, closed, img, onClick }: { title: string; status: string; closed: boolean; img: string; onClick: () => void }) {
