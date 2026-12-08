@@ -10856,6 +10856,7 @@ export type Database = {
           last_order_buffer_minutes: number
           resume_at: string | null
           service_key: string
+          show_in_command_center: boolean
           sort_order: number
           status: string
           status_message_en: string | null
@@ -10879,6 +10880,7 @@ export type Database = {
           last_order_buffer_minutes?: number
           resume_at?: string | null
           service_key: string
+          show_in_command_center?: boolean
           sort_order?: number
           status?: string
           status_message_en?: string | null
@@ -10901,6 +10903,7 @@ export type Database = {
           last_order_buffer_minutes?: number
           resume_at?: string | null
           service_key?: string
+          show_in_command_center?: boolean
           sort_order?: number
           status?: string
           status_message_en?: string | null
@@ -17781,6 +17784,10 @@ export type Database = {
       staff_set_cancel_fee: {
         Args: { _rider_share_pct: number; _type: string; _value: number }
         Returns: Json
+      }
+      staff_set_cc_service_visibility: {
+        Args: { _service_key: string; _show: boolean; _staff_uid: string }
+        Returns: undefined
       }
       staff_set_city_access: {
         Args: { _city_ids: string[]; _staff_user_id: string }
