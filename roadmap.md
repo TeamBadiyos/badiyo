@@ -1,5 +1,10 @@
 # Roadmap
 
+## Lucky Draw coupon after booking edits
+- [x] Clear the applied prize quote when booking size, service or price changes
+- [x] Recheck the prize with the server before payment; update/remove rejected quotes on checkout
+- [x] Six regression tests pass; isolated real-checkout preview verifies one-hour edit, rejected/valid prize and repriced discount (simulated server replies; no customer payment taken)
+
 ## Published contest winner lists
 - [x] Separate published Lucky Draw and leaderboard winners and keep phones masked
 - [x] Six regression tests pass; isolated live published-data preview shows 100 draw and 10 leaderboard cards on desktop/mobile, without overflow or runtime errors; coupons, enrolment and ranks unchanged

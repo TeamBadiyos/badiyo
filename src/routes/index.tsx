@@ -164,6 +164,7 @@ const SoftUpdateDialog = lazyNamed(
 import type { SelectedService, SelectedSlot } from "@/lib/bookingTypes";
 import type { SelectedAddress } from "@/components/BookingSummaryScreen";
 import type { AppliedCoupon } from "@/lib/coupons";
+import { shouldResetLuckyCoupon } from "@/lib/luckyCouponRules";
 import type { BookingRow } from "@/components/MyBookingsScreen";
 import type { LegalSlug } from "@/components/profile/LegalPageScreen";
 import { ACTIVE_TRACKING_STATUSES } from "@/lib/bookingStatus";
@@ -1071,6 +1072,10 @@ function Index() {
               // otherwise the address sheet opens over the booking page.
               const addr = addressId ? await loadUsableAddress(addressId, s.segment_id ?? null) : null;
               if (!addr) return "need-address" as const;
+              if (shouldResetLuckyCoupon(appliedCoupon?.code, selectedService, s)) {
+                setAppliedCoupon(null);
+                toast.info("Booking changed. Please apply your coupon again for this booking.");
+              }
               setSelectedService(s);
               setSelectedSlot(slot);
               setSelectedAddress(addr);

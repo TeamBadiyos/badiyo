@@ -7,6 +7,15 @@ export const LUCKY_MIN_MINUTES = 120;
 
 export const isLuckyHourCode = (code: string | null | undefined) => /^BDYHOUR/i.test((code ?? "").trim());
 
+type CouponBooking = { id?: string | null; service_category_id?: string | null; duration_minutes: number; price: number };
+
+/** An applied prize quote belongs to these booking inputs, not to the next edited booking. */
+export function shouldResetLuckyCoupon(code: string | null | undefined, previous: CouponBooking | null, next: CouponBooking): boolean {
+  return isLuckyHourCode(code) && (!previous ||
+    previous.id !== next.id || previous.service_category_id !== next.service_category_id ||
+    previous.duration_minutes !== next.duration_minutes || previous.price !== next.price);
+}
+
 /** Map the server status to what the customer sees. Cancelled prizes are hidden (null). */
 export function luckyStatus(raw: string, expiresAt: string | null, now = Date.now()): LuckyCouponStatus | null {
   if (raw === "Cancelled") return null;

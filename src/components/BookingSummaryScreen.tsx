@@ -11,9 +11,10 @@ import { useLanguage } from "@/i18n";
 import { hapticImpact } from "@/lib/haptics";
 import { billBreakdown } from "@/lib/gst";
 import { useBookingGstPercent, useServiceContent, useSolarQuote } from "@/lib/serviceSettings";
-import type { AppliedCoupon } from "@/lib/coupons";
+import { previewCoupon, type AppliedCoupon } from "@/lib/coupons";
+import { toast } from "sonner";
 import { fetchMyCoinBalance } from "@/lib/coins";
-import { isLuckyHourCode } from "@/lib/luckyCoupons";
+import { isLuckyHourCode, luckyRefusal } from "@/lib/luckyCoupons";
 
 export type SelectedAddress = {
   id: string;
@@ -109,6 +110,37 @@ export function BookingSummaryScreen({
   }).filter(Boolean);
   const [policyOpen, setPolicyOpen] = useState(false);
   const [couponOpen, setCouponOpen] = useState(false);
+  const [checkingCoupon, setCheckingCoupon] = useState(false);
+
+  async function proceedToPay() {
+    if (checkingCoupon) return;
+    if (!coupon || !isLuckyHourCode(coupon.code)) {
+      onProceedToPay();
+      return;
+    }
+    setCheckingCoupon(true);
+    try {
+      // Recheck the current booking on the server before opening payment.
+      const result = await previewCoupon(coupon.code, service.price, service.duration_minutes, service.service_category_id);
+      if (!result.ok) {
+        onCouponChange(null);
+        toast.info(luckyRefusal(result.reason, service.duration_minutes)
+          ? L === "mr" ? "किमान 2 तासांची बुकिंग आवश्यक" : "Minimum 2 hour booking required"
+          : result.message);
+        return;
+      }
+      onCouponChange(result.coupon);
+      if (result.coupon.discount !== coupon.discount) {
+        toast.info(L === "mr" ? "सवलत अपडेट झाली. बिल तपासून पुन्हा पे करा." : "Discount updated. Review your bill and tap Pay again.");
+        return;
+      }
+      onProceedToPay();
+    } catch {
+      toast.error(L === "mr" ? "कूपन तपासता आले नाही. कृपया पुन्हा प्रयत्न करा." : "Couldn't check this coupon. Please try again.");
+    } finally {
+      setCheckingCoupon(false);
+    }
+  }
 
   const baseGst = useBookingGstPercent(service.id);
   const gstPercent = isSolar ? (solarQuote?.gst_rate ?? baseGst) : baseGst;
@@ -285,8 +317,8 @@ export function BookingSummaryScreen({
           </div>
         )}
         <div className="mx-auto flex w-full max-w-md items-center gap-4 px-4 py-3">
-          <button type="button" disabled={notServiceable || zonePending && address.latitude != null || (isSolar && (!readyOk || !solarQuote))}
-            onClick={() => { void hapticImpact("medium"); onProceedToPay(); }}
+          <button type="button" disabled={checkingCoupon || notServiceable || zonePending && address.latitude != null || (isSolar && (!readyOk || !solarQuote))}
+            onClick={() => { void hapticImpact("medium"); void proceedToPay(); }}
             className="flex-1 rounded-[14px] bg-primary py-3.5 text-base font-extrabold text-primary-foreground active:scale-[0.99] disabled:opacity-50">
             {total === 0 && walletUsed > 0 ? s.payWallet : fill(s.pay, "n", rs(total))}
           </button>
