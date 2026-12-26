@@ -16957,6 +16957,18 @@ export type Database = {
           phone: string
         }[]
       }
+      staff_customer_map_pins: {
+        Args: {
+          _city_id?: string
+          _cursor?: string
+          _east?: number
+          _north?: number
+          _south?: number
+          _staff_uid: string
+          _west?: number
+        }
+        Returns: Json
+      }
       staff_dashboard_drill: {
         Args: { _from: string; _metric: string; _service: string; _to: string }
         Returns: Json
@@ -17625,6 +17637,10 @@ export type Database = {
           total_value: number
         }[]
       }
+      staff_rewards_safe_json: {
+        Args: { _mask: boolean; _value: Json }
+        Returns: Json
+      }
       staff_role: { Args: Record<PropertyKey, never>; Returns: string }
       staff_run_reward_period_jobs: {
         Args: { _period_start?: string }
@@ -17805,6 +17821,30 @@ export type Database = {
         Args: { _city_id: string; _patch: Json; _service_key: string }
         Returns: undefined
       }
+      staff_set_city_service_status:
+        | {
+            Args: {
+              _flag_id: string
+              _known_updated_at?: string
+              _message_en?: string
+              _message_mr?: string
+              _resume_at?: string
+              _status: string
+            }
+            Returns: Json
+          }
+        | {
+            Args: {
+              _flag_id: string
+              _known_updated_at?: string
+              _message_en?: string
+              _message_mr?: string
+              _resume_at?: string
+              _staff_uid?: string
+              _status: string
+            }
+            Returns: Json
+          }
       staff_set_city_status: {
         Args: { _id: string; _status: string }
         Returns: undefined
@@ -18154,6 +18194,12 @@ export type Database = {
         Args: { _booking_id: string; _new_expert_id: string; _reason: string }
         Returns: Json
       }
+      staff_undo_city_service_status:
+        | { Args: { _audit_id: string }; Returns: undefined }
+        | {
+            Args: { _audit_id: string; _staff_uid: string }
+            Returns: undefined
+          }
       staff_undo_service_focus: { Args: { _undo_token: string }; Returns: Json }
       staff_update_booking_location: {
         Args: {
